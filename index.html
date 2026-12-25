@@ -11,17 +11,27 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="styles.css?v=6">
-<script src="words.js?v=6" defer></script>
-<script src="sync.js?v=6" defer></script>
-<script src="app.js?v=6" defer></script>
+<link rel="stylesheet" href="styles.css?v=7">
+<script src="words.js?v=7" defer></script>
+<script src="sync.js?v=7" defer></script>
+<script src="app.js?v=7" defer></script>
 </head>
 <body data-view="focus">
-<div class="app">
+<main class="gate" id="gate" hidden>
+  <form id="login">
+    <h1>Фокус</h1>
+    <label class="field">Логін <input id="l-login" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+    <label class="field">Пароль <input type="password" id="l-password" autocomplete="current-password" required></label>
+    <p class="error" id="login-error" role="alert" hidden></p>
+    <button type="submit" class="btn primary tall" id="login-go">Увійти</button>
+  </form>
+</main>
+
+<div class="app" id="app" hidden>
   <header class="top">
     <h1 class="brand">Фокус</h1>
     <div class="projects" data-projects></div>
-    <button type="button" class="link sync-top" data-open="account" data-sync-status></button>
+    <button type="button" class="link sync-top" data-open="settings" data-sync-status></button>
     <button type="button" class="link" data-open="settings">Налаштування</button>
   </header>
 
@@ -56,7 +66,7 @@
         <h2 class="big">Усі задачі</h2>
         <button type="button" class="btn quiet" data-open="settings">Налаштування</button>
       </div>
-      <button type="button" class="sync-line only-phone" data-open="account" data-sync-status></button>
+      <button type="button" class="sync-line only-phone" data-open="settings" data-sync-status></button>
       <div class="projects chips only-phone" data-projects></div>
       <div class="columns">
         <div class="panel">
@@ -138,10 +148,7 @@
   <div class="sheet">
     <h2 id="settings-title">Налаштування</h2>
     <h3>Акаунт</h3>
-    <div id="signed-out">
-      <button type="button" class="btn primary" data-open="login">Увійти</button>
-    </div>
-    <div id="account" class="account" hidden>
+    <div id="account" class="account">
       <label class="field">Ім'я <input id="a-name" maxlength="40" autocomplete="given-name"></label>
       <p class="muted" id="account-text"></p>
       <div class="actions">
@@ -166,18 +173,6 @@
     </details>
     <div class="actions"><button type="button" class="btn primary grow" data-close>Готово</button></div>
   </div>
-</dialog>
-
-<dialog id="login-dialog" aria-labelledby="login-title">
-  <form id="login" class="sheet">
-    <h2 id="login-title">Увійди у «Фокус»</h2>
-    <p class="hint" id="login-keep" hidden>Задачі, які вже є на цьому пристрої, збережуться у твоєму акаунті.</p>
-    <label class="field">Логін <input id="l-login" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
-    <label class="field">Пароль <input type="password" id="l-password" autocomplete="current-password" required></label>
-    <p class="error" id="login-error" role="alert" hidden></p>
-    <button type="submit" class="btn primary tall" id="login-go">Увійти</button>
-    <button type="button" class="btn plain" data-close>Поки без входу</button>
-  </form>
 </dialog>
 
 <div class="toast" id="toast" role="status" hidden><span id="toast-text"></span><button type="button" id="toast-undo">Повернути</button></div>

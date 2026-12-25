@@ -519,21 +519,22 @@
 
   function showSync() {
     const s = Sync.state();
+    // До входу видно лише логін і пароль. Самі дані в базі захищають її правила, а не цей екран.
+    if ($('app').hidden === s.signedIn || $('gate').hidden !== s.signedIn) {
+      $('gate').hidden = s.signedIn;
+      $('app').hidden = !s.signedIn;
+      if (!s.signedIn) {
+        document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+        $('toast').hidden = true;
+        setView('focus');
+      }
+    }
     document.querySelectorAll('[data-sync-status]').forEach((el) => {
       el.textContent = s.signedIn ? s.name + (s.text === 'Синхронізовано' ? '' : ': ' + s.text.toLowerCase()) : s.text;
       el.title = s.signedIn ? s.text : '';
     });
-    $('signed-out').hidden = s.signedIn;
-    $('account').hidden = !s.signedIn;
     $('account-text').textContent = 'Логін: ' + s.email.replace('@ifdelegateua.github.io', '') + '. ' + s.text + '.';
     if (document.activeElement !== $('a-name')) $('a-name').value = s.name;
-  }
-  function openLogin() {
-    $('login-keep').hidden = !!data.user || !data.tasks.length;
-    $('login-error').hidden = true;
-    $('l-password').value = '';
-    $('settings-dialog').close();
-    $('login-dialog').showModal();
   }
   $('login').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -544,9 +545,8 @@
     $('login-error').textContent = error;
     $('login-error').hidden = !error;
     if (error) { $('l-password').focus(); return; }
-    $('login-dialog').close();
     render();
-    toast('Вхід виконано');
+    window.scrollTo(0, 0);
   });
   $('a-name').addEventListener('change', async () => {
     const name = $('a-name').value.trim();
@@ -563,9 +563,7 @@
   // ---------- Навігація ----------
   document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.tab)));
   document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => {
-    const signedIn = Sync.state().signedIn;
     if (b.dataset.open === 'task') openTask();
-    else if (b.dataset.open === 'login' || (b.dataset.open === 'account' && !signedIn)) openLogin();
     else { renderProjects(); $('settings-dialog').showModal(); }
   }));
   document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
