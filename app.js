@@ -656,6 +656,22 @@
     if (error) { $('settings-dialog').close(); toast(error); } else renderProjects();
   });
 
+  // ---------- Розмір тексту ----------
+  // Окремо для кожного пристрою: на телефоні й комп'ютері зручно по-різному.
+  const SIZE_KEY = 'fokus.size';
+  function applySize() {
+    let size = '';
+    try { size = localStorage.getItem(SIZE_KEY) || ''; } catch { /* звичайний */ }
+    if (!['small', 'large', 'huge'].includes(size)) size = '';
+    document.documentElement.dataset.size = size;
+    document.querySelectorAll('[name=size]').forEach((r) => { r.checked = r.value === size; });
+  }
+  $('sizes').addEventListener('change', (e) => {
+    try { localStorage.setItem(SIZE_KEY, e.target.value); } catch { /* лише до перезавантаження */ }
+    document.documentElement.dataset.size = e.target.value;
+  });
+  applySize();
+
   // ---------- Навігація ----------
   document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.tab)));
   document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => {
@@ -665,7 +681,7 @@
   document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
 
   // Зміни в іншій вкладці та перехід через північ.
-  addEventListener('storage', (e) => { if (e.key === KEY) { data = load(); render(); } });
+  addEventListener('storage', (e) => { if (e.key === SIZE_KEY) applySize(); if (e.key === KEY) { data = load(); render(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
   setInterval(() => { if (!document.querySelector('dialog[open]') && !document.activeElement.closest('#focus, .panel')) render(); }, 60000);
 
