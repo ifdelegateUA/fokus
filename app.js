@@ -520,50 +520,33 @@
   function showSync() {
     const s = Sync.state();
     document.querySelectorAll('[data-sync-status]').forEach((el) => {
-      el.textContent = s.signedIn ? (s.name || s.email) + (s.text === 'Синхронізовано' ? '' : ': ' + s.text.toLowerCase()) : s.text;
+      el.textContent = s.signedIn ? s.name + (s.text === 'Синхронізовано' ? '' : ': ' + s.text.toLowerCase()) : s.text;
       el.title = s.signedIn ? s.text : '';
     });
     $('signed-out').hidden = s.signedIn;
     $('account').hidden = !s.signedIn;
-    $('account-text').textContent = s.email + '. ' + s.text + '.';
+    $('account-text').textContent = 'Логін: ' + s.email.replace('@ifdelegateua.github.io', '') + '. ' + s.text + '.';
     if (document.activeElement !== $('a-name')) $('a-name').value = s.name;
   }
-  function openLogin(error) {
+  function openLogin() {
     $('login-keep').hidden = !!data.user || !data.tasks.length;
-    $('login-error').textContent = error || '';
-    $('login-error').hidden = !error;
+    $('login-error').hidden = true;
+    $('l-password').value = '';
     $('settings-dialog').close();
-    if (!$('login-dialog').open) $('login-dialog').showModal();
+    $('login-dialog').showModal();
   }
-  function openName() {
-    const s = Sync.state();
-    $('n-name').value = s.name || s.hint;
-    $('name-error').hidden = true;
-    $('name-dialog').showModal();
-    $('n-name').select();
-  }
-  function backFromGoogle({ error, isNew }) {
-    if (error) openLogin(error);
-    else if (isNew) openName();
-    else toast('Вхід виконано');
-  }
-  $('login-google').addEventListener('click', async () => {
-    $('login-google').disabled = true;
-    const error = await Sync.google();
-    $('login-google').disabled = false;
-    if (error) openLogin(error);
-  });
-  $('login-later').addEventListener('click', () => $('login-dialog').close());
-  $('name-form').addEventListener('submit', async (e) => {
+  $('login').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const name = $('n-name').value.trim();
-    if (!name) return;
-    $('name-go').disabled = true;
-    const error = await Sync.rename(name);
-    $('name-go').disabled = false;
-    $('name-error').textContent = error;
-    $('name-error').hidden = !error;
-    if (!error) { $('name-dialog').close(); render(); }
+    $('login-go').disabled = true;
+    const error = await Sync.login($('l-login').value.trim(), $('l-password').value);
+    $('login-go').disabled = false;
+    $('l-password').value = '';
+    $('login-error').textContent = error;
+    $('login-error').hidden = !error;
+    if (error) { $('l-password').focus(); return; }
+    $('login-dialog').close();
+    render();
+    toast('Вхід виконано');
   });
   $('a-name').addEventListener('change', async () => {
     const name = $('a-name').value.trim();
@@ -594,7 +577,7 @@
 
   setView('focus');
   render();
-  Sync.start(store, showSync, backFromGoogle);
+  Sync.start(store, showSync);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   if ('serviceWorker' in navigator && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

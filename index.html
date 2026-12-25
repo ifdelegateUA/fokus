@@ -11,10 +11,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="styles.css?v=5">
-<script src="words.js?v=5" defer></script>
-<script src="sync.js?v=5" defer></script>
-<script src="app.js?v=5" defer></script>
+<link rel="stylesheet" href="styles.css?v=6">
+<script src="words.js?v=6" defer></script>
+<script src="sync.js?v=6" defer></script>
+<script src="app.js?v=6" defer></script>
 </head>
 <body data-view="focus">
 <div class="app">
@@ -139,7 +139,7 @@
     <h2 id="settings-title">Налаштування</h2>
     <h3>Акаунт</h3>
     <div id="signed-out">
-      <button type="button" class="btn primary" data-open="login">Увійти або зареєструватися</button>
+      <button type="button" class="btn primary" data-open="login">Увійти</button>
     </div>
     <div id="account" class="account" hidden>
       <label class="field">Ім'я <input id="a-name" maxlength="40" autocomplete="given-name"></label>
@@ -169,22 +169,14 @@
 </dialog>
 
 <dialog id="login-dialog" aria-labelledby="login-title">
-  <div class="sheet">
+  <form id="login" class="sheet">
     <h2 id="login-title">Увійди у «Фокус»</h2>
-    <p>Телефон і комп'ютер показуватимуть один список. Якщо акаунта ще немає, він створиться сам.</p>
     <p class="hint" id="login-keep" hidden>Задачі, які вже є на цьому пристрої, збережуться у твоєму акаунті.</p>
+    <label class="field">Логін <input id="l-login" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+    <label class="field">Пароль <input type="password" id="l-password" autocomplete="current-password" required></label>
     <p class="error" id="login-error" role="alert" hidden></p>
-    <button type="button" class="btn primary tall" id="login-google">Продовжити з Google</button>
-    <button type="button" class="btn plain" id="login-later">Поки без входу</button>
-  </div>
-</dialog>
-
-<dialog id="name-dialog" aria-labelledby="name-title">
-  <form id="name-form" class="sheet">
-    <h2 id="name-title">Як тебе звати?</h2>
-    <label class="field">Ім'я <input id="n-name" maxlength="40" autocomplete="given-name" required></label>
-    <p class="error" id="name-error" role="alert" hidden></p>
-    <button type="submit" class="btn primary tall" id="name-go">Почати</button>
+    <button type="submit" class="btn primary tall" id="login-go">Увійти</button>
+    <button type="button" class="btn plain" data-close>Поки без входу</button>
   </form>
 </dialog>
 
