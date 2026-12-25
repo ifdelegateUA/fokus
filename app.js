@@ -260,7 +260,7 @@
     $('plan-open').hidden = !plan.length;
     $('morning').hidden = !plan.length || seenDay === today();
     const lateCount = plan.filter(isLate).length;
-    $('morning-text').textContent = 'Що сьогодні головне?' + (focus.length ? ' У фокусі лишилося: ' + focus.length + '.' : '') + (lateCount ? ' Прострочено: ' + lateCount + '.' : '');
+    $('morning-text').textContent = (Sync.state().name ? Sync.state().name + ', що' : 'Що') + ' сьогодні головне?' + (focus.length ? ' У фокусі лишилося: ' + focus.length + '.' : '') + (lateCount ? ' Прострочено: ' + lateCount + '.' : '');
   }
 
   // ---------- План на день ----------
@@ -519,22 +519,57 @@
 
   function showSync() {
     const s = Sync.state();
-    document.querySelectorAll('[data-sync-status]').forEach((el) => { el.textContent = s.text; });
-    $('login').hidden = s.signedIn;
+    document.querySelectorAll('[data-sync-status]').forEach((el) => {
+      el.textContent = s.signedIn ? (s.name || s.email) + (s.text === 'Синхронізовано' ? '' : ': ' + s.text.toLowerCase()) : s.text;
+      el.title = s.signedIn ? s.text : '';
+    });
+    $('signed-out').hidden = s.signedIn;
     $('account').hidden = !s.signedIn;
     $('account-text').textContent = s.email + '. ' + s.text + '.';
-    $('login-keep').hidden = !!data.user || !data.tasks.length;
+    if (document.activeElement !== $('a-name')) $('a-name').value = s.name;
   }
-  $('login').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    $('login-go').disabled = true;
-    $('login-error').hidden = true;
-    const error = await Sync.login($('l-email').value.trim(), $('l-password').value);
-    $('login-go').disabled = false;
-    $('l-password').value = '';
-    $('login-error').textContent = error;
+  function openLogin(error) {
+    $('login-keep').hidden = !!data.user || !data.tasks.length;
+    $('login-error').textContent = error || '';
     $('login-error').hidden = !error;
-    if (!error) renderProjects();
+    $('settings-dialog').close();
+    if (!$('login-dialog').open) $('login-dialog').showModal();
+  }
+  function openName() {
+    const s = Sync.state();
+    $('n-name').value = s.name || s.hint;
+    $('name-error').hidden = true;
+    $('name-dialog').showModal();
+    $('n-name').select();
+  }
+  function backFromGoogle({ error, isNew }) {
+    if (error) openLogin(error);
+    else if (isNew) openName();
+    else toast('Вхід виконано');
+  }
+  $('login-google').addEventListener('click', async () => {
+    $('login-google').disabled = true;
+    const error = await Sync.google();
+    $('login-google').disabled = false;
+    if (error) openLogin(error);
+  });
+  $('login-later').addEventListener('click', () => $('login-dialog').close());
+  $('name-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = $('n-name').value.trim();
+    if (!name) return;
+    $('name-go').disabled = true;
+    const error = await Sync.rename(name);
+    $('name-go').disabled = false;
+    $('name-error').textContent = error;
+    $('name-error').hidden = !error;
+    if (!error) { $('name-dialog').close(); render(); }
+  });
+  $('a-name').addEventListener('change', async () => {
+    const name = $('a-name').value.trim();
+    const error = name ? await Sync.rename(name) : '';
+    $('account-text').textContent = error || $('account-text').textContent;
+    if (!name) $('a-name').value = Sync.state().name;
   });
   $('sync-now').addEventListener('click', () => Sync.run());
   $('logout').addEventListener('click', async () => {
@@ -545,7 +580,9 @@
   // ---------- Навігація ----------
   document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.tab)));
   document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => {
+    const signedIn = Sync.state().signedIn;
     if (b.dataset.open === 'task') openTask();
+    else if (b.dataset.open === 'login' || (b.dataset.open === 'account' && !signedIn)) openLogin();
     else { renderProjects(); $('settings-dialog').showModal(); }
   }));
   document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
@@ -557,7 +594,7 @@
 
   setView('focus');
   render();
-  Sync.start(store, showSync);
+  Sync.start(store, showSync, backFromGoogle);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   if ('serviceWorker' in navigator && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

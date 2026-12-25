@@ -1,7 +1,7 @@
 // Спершу мережа, щоб оновлення приходили одразу; без інтернету беремо збережену копію.
 // Після змін онови номер і тут, і в index.html (?v=).
-const CACHE = 'fokus-4';
-const FILES = ['./', 'index.html', 'styles.css?v=4', 'app.js?v=4', 'sync.js?v=4', 'words.js?v=4', 'manifest.webmanifest',
+const CACHE = 'fokus-5';
+const FILES = ['./', 'index.html', 'styles.css?v=5', 'app.js?v=5', 'sync.js?v=5', 'words.js?v=5', 'manifest.webmanifest',
   'fonts/onest-cyrillic.woff2', 'fonts/onest-latin.woff2', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -21,7 +21,8 @@ self.addEventListener('fetch', (e) => {
     const cache = await caches.open(CACHE);
     try {
       const fresh = await fetch(e.request, { cache: 'no-cache' });
-      if (fresh.ok) e.waitUntil(cache.put(e.request, fresh.clone()));
+      // Адреси з ?code= після входу не зберігаємо.
+      if (fresh.ok && !(e.request.mode === 'navigate' && new URL(e.request.url).search)) e.waitUntil(cache.put(e.request, fresh.clone()));
       return fresh;
     } catch {
       return (await cache.match(e.request)) || (await cache.match(e.request, { ignoreSearch: true })) || Response.error();

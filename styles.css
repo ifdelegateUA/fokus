@@ -113,8 +113,8 @@ dialog{border:0;border-radius:30px;padding:0;width:min(540px,calc(100vw - 20px))
 dialog::backdrop{background:rgba(10,10,14,.55)}
 #task-form,.sheet{padding:24px;display:flex;flex-direction:column;gap:18px}
 dialog h2{font-size:24px;font-weight:700;letter-spacing:-.02em}
-textarea,select,input[type=date],input[type=time],input[type=email],input[type=password],.row input,.project-row input{width:100%;min-width:0;border:1px solid var(--edge);border-radius:14px;background:var(--field);padding:10px 14px}
-select,input[type=date],input[type=time],input[type=email],input[type=password],.row input,.project-row input{height:48px;-webkit-appearance:none;appearance:none}
+textarea,select,input[type=date],input[type=time],.field input:not([type=date]):not([type=time]),.row input,.project-row input{width:100%;min-width:0;border:1px solid var(--edge);border-radius:14px;background:var(--field);padding:10px 14px}
+select,input[type=date],input[type=time],.field input,.row input,.project-row input{height:48px;-webkit-appearance:none;appearance:none}
 textarea{resize:vertical;display:block}
 #f-text{font-size:20px;font-weight:500;border:2px solid var(--ink)}
 #task-form .heard{padding:0;margin-top:-8px}
@@ -135,8 +135,13 @@ legend{padding:0 0 6px;font-size:15px;font-weight:600}
 .sheet .hint{margin-top:-10px}
 .actions{display:flex;flex-wrap:wrap;gap:8px}
 .sticky{position:sticky;bottom:0;margin:0 -24px -24px;padding:12px 24px 24px;background:var(--ground)}
-.login,.account{display:flex;flex-direction:column;gap:12px}
-.login .hint{margin:0}
+.account{display:flex;flex-direction:column;gap:12px}
+.muted{color:var(--muted);font-size:15px}
+.tall{min-height:56px;border-radius:28px;font-size:17px}
+summary{min-height:44px;display:flex;align-items:center;font-size:19px;font-weight:600;cursor:pointer}
+summary::after{content:"";width:9px;height:9px;margin:-4px 0 0 12px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg)}
+details[open] summary::after{margin-top:4px;transform:rotate(225deg)}
+details .hint{margin:0 0 12px}
 .account p{overflow-wrap:anywhere}
 .error{color:var(--late);font-size:15px}
 .row,.project-row{display:flex;gap:8px;align-items:center}
@@ -184,6 +189,7 @@ legend{padding:0 0 6px;font-size:15px;font-weight:600}
   .panel{padding:18px 16px 8px}
   .panel .dot{margin-left:-2px}
   .sync-line{border:0;background:transparent;padding:0 8px;min-height:32px;color:var(--muted);font-size:14px;text-align:left;align-items:center}
+  .sync-line{text-decoration:underline;text-underline-offset:3px;min-height:40px}
   .chips{overflow-x:auto;margin:0 -12px;padding:3px 12px;scrollbar-width:none}
   .chips::-webkit-scrollbar{display:none}
   .tabs{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:4;display:grid;grid-template-columns:1fr 1fr 60px;gap:6px;padding:8px;border-radius:38px;background:var(--bar);color:#fff}

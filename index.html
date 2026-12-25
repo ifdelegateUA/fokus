@@ -11,17 +11,17 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="styles.css?v=4">
-<script src="words.js?v=4" defer></script>
-<script src="sync.js?v=4" defer></script>
-<script src="app.js?v=4" defer></script>
+<link rel="stylesheet" href="styles.css?v=5">
+<script src="words.js?v=5" defer></script>
+<script src="sync.js?v=5" defer></script>
+<script src="app.js?v=5" defer></script>
 </head>
 <body data-view="focus">
 <div class="app">
   <header class="top">
     <h1 class="brand">Фокус</h1>
     <div class="projects" data-projects></div>
-    <button type="button" class="link sync-top" data-open="settings" data-sync-status></button>
+    <button type="button" class="link sync-top" data-open="account" data-sync-status></button>
     <button type="button" class="link" data-open="settings">Налаштування</button>
   </header>
 
@@ -56,7 +56,7 @@
         <h2 class="big">Усі задачі</h2>
         <button type="button" class="btn quiet" data-open="settings">Налаштування</button>
       </div>
-      <button type="button" class="sync-line only-phone" data-open="settings" data-sync-status></button>
+      <button type="button" class="sync-line only-phone" data-open="account" data-sync-status></button>
       <div class="projects chips only-phone" data-projects></div>
       <div class="columns">
         <div class="panel">
@@ -137,19 +137,15 @@
 <dialog id="settings-dialog" aria-labelledby="settings-title">
   <div class="sheet">
     <h2 id="settings-title">Налаштування</h2>
-    <h3>Синхронізація</h3>
-    <form id="login" class="login">
-      <p class="hint">Увійди з тим самим акаунтом на телефоні й комп'ютері, і вони показуватимуть один список.</p>
-      <p class="hint" id="login-keep" hidden>Задачі з цього пристрою додадуться до спільного списку. Про всяк випадок спершу натисни «Зберегти копію» нижче.</p>
-      <label class="field">Email <input type="email" id="l-email" autocomplete="username" autocapitalize="none" required></label>
-      <label class="field">Пароль <input type="password" id="l-password" autocomplete="current-password" required></label>
-      <p class="error" id="login-error" role="alert" hidden></p>
-      <button type="submit" class="btn primary" id="login-go">Увійти</button>
-    </form>
+    <h3>Акаунт</h3>
+    <div id="signed-out">
+      <button type="button" class="btn primary" data-open="login">Увійти або зареєструватися</button>
+    </div>
     <div id="account" class="account" hidden>
-      <p id="account-text"></p>
+      <label class="field">Ім'я <input id="a-name" maxlength="40" autocomplete="given-name"></label>
+      <p class="muted" id="account-text"></p>
       <div class="actions">
-        <button type="button" class="btn quiet" id="sync-now">Синхронізувати зараз</button>
+        <button type="button" class="btn quiet" id="sync-now">Оновити зараз</button>
         <button type="button" class="btn plain" id="logout">Вийти</button>
       </div>
     </div>
@@ -159,15 +155,37 @@
       <input id="p-name" aria-label="Назва нового проєкту" placeholder="Новий проєкт" maxlength="60" autocomplete="off">
       <button type="submit" class="btn primary">Додати</button>
     </form>
-    <h3>Копія даних</h3>
-    <p class="hint">Файл з усіма задачами. Відновлення замінює поточний список, а після входу ще й на інших пристроях.</p>
-    <div class="actions">
-      <button type="button" class="btn quiet" id="export">Зберегти копію</button>
-      <button type="button" class="btn quiet" id="import">Відновити з копії</button>
-      <input type="file" id="import-file" accept="application/json,.json" hidden>
-    </div>
+    <details>
+      <summary>Резервна копія</summary>
+      <p class="hint">Необов'язково. Це файл з усіма задачами на випадок, якщо щось загубиться. Відновлення замінює поточний список на всіх пристроях.</p>
+      <div class="actions">
+        <button type="button" class="btn quiet" id="export">Зберегти у файл</button>
+        <button type="button" class="btn quiet" id="import">Відновити з файлу</button>
+        <input type="file" id="import-file" accept="application/json,.json" hidden>
+      </div>
+    </details>
     <div class="actions"><button type="button" class="btn primary grow" data-close>Готово</button></div>
   </div>
+</dialog>
+
+<dialog id="login-dialog" aria-labelledby="login-title">
+  <div class="sheet">
+    <h2 id="login-title">Увійди у «Фокус»</h2>
+    <p>Телефон і комп'ютер показуватимуть один список. Якщо акаунта ще немає, він створиться сам.</p>
+    <p class="hint" id="login-keep" hidden>Задачі, які вже є на цьому пристрої, збережуться у твоєму акаунті.</p>
+    <p class="error" id="login-error" role="alert" hidden></p>
+    <button type="button" class="btn primary tall" id="login-google">Продовжити з Google</button>
+    <button type="button" class="btn plain" id="login-later">Поки без входу</button>
+  </div>
+</dialog>
+
+<dialog id="name-dialog" aria-labelledby="name-title">
+  <form id="name-form" class="sheet">
+    <h2 id="name-title">Як тебе звати?</h2>
+    <label class="field">Ім'я <input id="n-name" maxlength="40" autocomplete="given-name" required></label>
+    <p class="error" id="name-error" role="alert" hidden></p>
+    <button type="submit" class="btn primary tall" id="name-go">Почати</button>
+  </form>
 </dialog>
 
 <div class="toast" id="toast" role="status" hidden><span id="toast-text"></span><button type="button" id="toast-undo">Повернути</button></div>

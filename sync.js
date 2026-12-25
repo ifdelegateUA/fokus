@@ -1,5 +1,5 @@
 'use strict';
-// Вхід і синхронізація з Supabase. Ключ публічний за задумом: дані захищають вхід і правила в базі.
+// Вхід через Google і синхронізація з Supabase. Ключ публічний за задумом: дані захищають вхід і правила в базі.
 const Sync = (() => {
   const URL_ = 'https://roytiyoxbwasybtyvsym.supabase.co';
   const KEY = 'sb_publishable_HOoUl3IHAC32LPU3wVJO9w_QhMcG5yH';
@@ -19,7 +19,8 @@ const Sync = (() => {
     ...options, cache: 'no-store', signal: AbortSignal.timeout(20000),
     headers: { apikey: KEY, 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...options.headers }
   });
-  const toSession = (r) => ({ access: r.access_token, refresh: r.refresh_token, expires: Date.now() + r.expires_in * 1000, user: r.user.id, email: r.user.email });
+  const toSession = (r) => ({ access: r.access_token, refresh: r.refresh_token, expires: Date.now() + r.expires_in * 1000, user: r.user.id, email: r.user.email,
+    name: (r.user.user_metadata || {}).fokus_name || '', hint: ((r.user.user_metadata || {}).full_name || '').split(' ')[0] });
 
   // Ключ оновлення одноразовий, тому дві вкладки мають робити це по черзі.
   const locked = (fn) => (navigator.locks ? navigator.locks.request('fokus-session', fn) : fn());
@@ -120,21 +121,53 @@ const Sync = (() => {
     if (store) show();
   }
 
-  async function login(email, password) {
+  // Вхід через Google (OAuth з PKCE): ідемо на сторінку Google і повертаємося сюди з одноразовим кодом.
+  const VERIFIER = 'fokus.verifier';
+  const base64 = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+  async function google() {
     try {
-      const res = await request('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        if (res.status === 429) return 'Забагато спроб. Зачекай кілька хвилин.';
-        if (body.error_code === 'email_not_confirmed') return 'Email ще не підтверджено в Supabase.';
-        return res.status < 500 ? 'Не вдалося ввійти. Перевір email і пароль.' : 'Сервер не відповідає. Спробуй пізніше.';
-      }
-      const s = toSession(body);
-      if (store.user && store.user !== s.user) return 'На цьому пристрої є задачі іншого акаунта. Увійди з тим, що був раніше.';
-      setSession(s);
+      const settings = await request('/auth/v1/settings');
+      if (!settings.ok) return 'Сервер не відповідає. Спробуй пізніше.';
+      if (!(await settings.json()).external.google) return 'Вхід через Google ще не ввімкнено в Supabase.';
+      const verifier = base64(crypto.getRandomValues(new Uint8Array(48)));
+      localStorage.setItem(VERIFIER, verifier);
+      const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+      location.assign(URL_ + '/auth/v1/authorize?' + new URLSearchParams({
+        provider: 'google', redirect_to: location.origin + location.pathname.replace(/index\.html$/, ''),
+        code_challenge: base64(new Uint8Array(hash)), code_challenge_method: 's256', prompt: 'select_account'
+      }));
+      return '';
     } catch { return 'Немає зв\'язку із сервером. Перевір інтернет.'; }
-    run();
-    return '';
+  }
+  // Повертає null, якщо ми не щойно з Google; інакше { error } або { isNew }.
+  async function comeBack() {
+    const query = new URLSearchParams(location.search);
+    const code = query.get('code');
+    const failed = query.get('error') || new URLSearchParams(location.hash.slice(1)).get('error');
+    if (!code && !failed) return null;
+    history.replaceState(null, '', location.pathname);
+    let verifier = null;
+    try { verifier = localStorage.getItem(VERIFIER); localStorage.removeItem(VERIFIER); } catch { /* нижче */ }
+    if (failed) return { error: failed === 'access_denied' ? 'Вхід скасовано або цей акаунт Google не допущено.' : 'Google не зміг завершити вхід. Спробуй ще раз.' };
+    if (!verifier) return { error: 'Вхід почався в іншому вікні. Спробуй ще раз тут.' };
+    try {
+      const res = await request('/auth/v1/token?grant_type=pkce', { method: 'POST', body: JSON.stringify({ auth_code: code, code_verifier: verifier }) });
+      if (!res.ok) return { error: 'Не вдалося завершити вхід. Спробуй ще раз.' };
+      const s = toSession(await res.json());
+      if (store.user && store.user !== s.user) return { error: 'На цьому пристрої є задачі іншого акаунта. Увійди з тим, що був раніше.' };
+      setSession(s);
+      return { isNew: !s.name };
+    } catch { return { error: 'Немає зв\'язку із сервером. Перевір інтернет.' }; }
+  }
+  async function rename(name) {
+    try {
+      const res = await request('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ data: { fokus_name: name } }) }, await token());
+      const s = getSession();
+      if (!res.ok || !s) return 'Не вдалося зберегти ім\'я. Спробуй ще раз.';
+      setSession({ ...s, name });
+      show();
+      return '';
+    } catch { return 'Не вдалося зберегти ім\'я. Перевір інтернет.'; }
   }
 
   // Після виходу задачі зникають із пристрою, тому спершу все має бути надіслано.
@@ -153,25 +186,25 @@ const Sync = (() => {
 
   function state() {
     const s = getSession();
-    const waiting = store.pending().length;
+    const waiting = store ? store.pending().length : 0;
     const tail = waiting ? ', чекають змін: ' + waiting : '';
-    const text = !s ? (store.user ? 'Увійди знову для синхронізації' : 'Увійти для синхронізації')
+    const text = !s ? (store && store.user ? 'Увійти знову' : 'Увійти')
       : status === 'offline' ? 'Немає зв\'язку' + tail
         : status === 'error' ? 'Помилка синхронізації' + tail
           : status === 'ok' && !waiting ? 'Синхронізовано' : 'Синхронізую…';
-    return { signedIn: !!s, email: s ? s.email : '', text };
+    return { signedIn: !!s, email: s ? s.email : '', name: s ? s.name || '' : '', hint: s ? s.hint || '' : '', text };
   }
 
-  function start(theStore, onChange) {
+  function start(theStore, onChange, onBack) {
     store = theStore;
     show = onChange;
     show();
-    run();
+    comeBack().then((back) => { if (back) onBack(back); run(); });
     addEventListener('online', run);
     addEventListener('offline', () => { if (getSession()) { status = 'offline'; show(); } });
     addEventListener('storage', (e) => { if (e.key === SESSION) run(); });
     document.addEventListener('visibilitychange', run);
     setInterval(() => { if (!document.hidden) run(); }, 30000);
   }
-  return { start, run, soon, login, logout, state };
+  return { start, run, soon, google, rename, logout, state };
 })();
