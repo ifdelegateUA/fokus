@@ -11,10 +11,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="styles.css?v=7">
-<script src="words.js?v=7" defer></script>
-<script src="sync.js?v=7" defer></script>
-<script src="app.js?v=7" defer></script>
+<link rel="stylesheet" href="styles.css?v=8">
+<script src="words.js?v=8" defer></script>
+<script src="sync.js?v=8" defer></script>
+<script src="app.js?v=8" defer></script>
 </head>
 <body data-view="focus">
 <main class="gate" id="gate" hidden>
@@ -68,6 +68,7 @@
       </div>
       <button type="button" class="sync-line only-phone" data-open="settings" data-sync-status></button>
       <div class="projects chips only-phone" data-projects></div>
+      <input type="search" id="search" class="search" aria-label="Пошук задач" placeholder="Пошук" autocomplete="off">
       <div class="columns">
         <div class="panel">
           <h3>Далі</h3>
@@ -79,7 +80,7 @@
             <div id="wait"></div>
           </div>
           <div class="panel" id="done-box">
-            <h3>Зроблено сьогодні</h3>
+            <h3 id="done-title">Зроблено сьогодні</h3>
             <div id="done"></div>
           </div>
         </div>
@@ -97,7 +98,7 @@
 <dialog id="task-dialog" aria-labelledby="task-title">
   <form id="task-form" method="dialog">
     <h2 id="task-title">Нова задача</h2>
-    <textarea id="f-text" aria-label="Що треба зробити" placeholder="Наприклад: рахунок завтра 15:00 #Документи" maxlength="300" rows="2" required></textarea>
+    <textarea id="f-text" enterkeyhint="done" aria-label="Що треба зробити" placeholder="Наприклад: рахунок завтра 15:00 #Документи" maxlength="300" rows="2" required></textarea>
     <p class="heard" id="task-hint" aria-live="polite" hidden></p>
     <fieldset>
       <legend>Куди</legend>
@@ -142,6 +143,24 @@
       <button type="button" class="btn plain" data-close>Скасувати</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="swap-dialog" aria-labelledby="swap-title">
+  <div class="sheet">
+    <h2 id="swap-title">Що замінити у фокусі?</h2>
+    <p class="hint" id="swap-text"></p>
+    <div id="swap-list" class="picks-list"></div>
+    <button type="button" class="btn plain" data-close>Скасувати</button>
+  </div>
+</dialog>
+
+<dialog id="move-dialog" aria-labelledby="move-title">
+  <div class="sheet">
+    <h2 id="move-title">Перенести</h2>
+    <p class="hint" id="move-text"></p>
+    <div id="move-list" class="days"></div>
+    <button type="button" class="btn plain" data-close>Скасувати</button>
+  </div>
 </dialog>
 
 <dialog id="settings-dialog" aria-labelledby="settings-title">

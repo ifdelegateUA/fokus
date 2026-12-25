@@ -58,12 +58,19 @@ const Sync = (() => {
     }
   };
 
+  // Завантажуємо лише те, що змінилося після попереднього разу. Пів хвилини запасу
+  // на випадок, якщо інший пристрій саме тоді щось зберігав.
   async function pull(kind) {
-    const all = [];
-    for (let offset = 0; ; offset += PAGE) {
-      const part = await (await api(kind + '?select=*&order=id&limit=' + PAGE + '&offset=' + offset)).json();
-      all.push(...part);
-      if (part.length < PAGE) return all.map(rows[kind].in);
+    const mark = store.mark(kind);
+    let from = mark ? new Date(Date.parse(mark.replace(/(\.\d{3})\d+/, '$1')) - 30000).toISOString() : '';
+    let last = mark;
+    const found = new Map();
+    for (;;) {
+      const part = await (await api(kind + '?select=*&order=synced_at,id&limit=' + PAGE + (from ? '&synced_at=gte.' + encodeURIComponent(from) : ''))).json();
+      part.forEach((r) => found.set(r.id, rows[kind].in(r)));
+      if (part.length) last = part[part.length - 1].synced_at;
+      if (part.length < PAGE || last === from) return { list: [...found.values()], last };
+      from = last;
     }
   }
   async function push() {
@@ -92,8 +99,8 @@ const Sync = (() => {
     const tasks = await pull('tasks');
     const now = getSession();
     if (!now || now.user !== store.user) return;
-    store.merge('projects', projects);
-    store.merge('tasks', tasks);
+    store.merge('projects', projects.list, projects.last);
+    store.merge('tasks', tasks.list, tasks.last);
     store.trimFocus();
     await push();
   }

@@ -12,7 +12,7 @@
   // ---------- Дані ----------
   // at: коли змінено; dirty: зміну ще не надіслано; pos: порядок; gone: видалене, про що мають дізнатися інші пристрої.
   const KINDS = ['tasks', 'projects'];
-  const blank = () => ({ projects: [], tasks: [], gone: [], user: '' });
+  const blank = () => ({ projects: [], tasks: [], gone: [], user: '', marks: {} });
   const num = (v, other) => (v !== null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : other);
   const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(new Date(v + 'T00:00'));
   const isTime = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
@@ -49,7 +49,9 @@
     const gone = (Array.isArray(raw.gone) ? raw.gone : [])
       .filter((g) => g && typeof g.id === 'string' && !ids.has(g.id) && KINDS.includes(g.kind))
       .map((g) => ({ kind: g.kind, id: g.id, at: num(g.at, 0), dirty: !!g.dirty }));
-    return { projects, tasks, gone, user: typeof raw.user === 'string' ? raw.user : '' };
+    const marks = {};
+    KINDS.forEach((k) => { const m = raw.marks && raw.marks[k]; if (typeof m === 'string' && !isNaN(Date.parse(m))) marks[k] = m; });
+    return { projects, tasks, gone, user: typeof raw.user === 'string' ? raw.user : '', marks };
   }
 
   function load() {
@@ -60,6 +62,8 @@
 
   let data = load();
   let filter = '';
+  let query = '';
+  const folded = new Map();
   let editing = null;
   let undoList = null;
   let toastTimer = 0;
@@ -107,6 +111,7 @@
   const { ymd } = Words;
   const today = () => ymd(new Date());
   const dayFormat = new Intl.DateTimeFormat('uk', { weekday: 'short', day: 'numeric', month: 'long' });
+  const shortDay = new Intl.DateTimeFormat('uk', { day: 'numeric', month: 'long' });
   const isLate = (t) => {
     if (!t.date) return false;
     const now = new Date();
@@ -117,7 +122,7 @@
     if (!t.date) return '';
     const days = Math.round((new Date(t.date + 'T12:00') - new Date(today() + 'T12:00')) / 864e5);
     const day = days === 0 ? 'сьогодні' : days === 1 ? 'завтра' : days === -1 ? 'вчора' : dayFormat.format(new Date(t.date + 'T12:00'));
-    return (isLate(t) ? 'прострочено: ' : '') + day + (t.time ? ' до ' + t.time : '');
+    return (isLate(t) ? 'прострочено: ' : '') + day + (t.time ? ', ' + t.time : '');
   }
   const byDue = (a, b) => ((a.date || '9999') + (a.time || '99')).localeCompare((b.date || '9999') + (b.time || '99'));
 
@@ -159,8 +164,41 @@
   const start = (id) => commit(() => place(find(id), 'focus', true));
   const reopen = (id) => commit(() => place(find(id), 'next'), 'Задача знову в «Далі»', true);
   function focusOn(id) {
-    if (isFull()) return toast('У фокусі вже 5 задач. Спершу заверши або відклади одну.');
+    if (isFull()) return openSwap(id);
     commit(() => place(find(id), 'focus'), 'Додано у фокус', true);
+  }
+  // Фокус повний: питаємо, що замінити. Нова задача стає на місце старої.
+  function openSwap(id) {
+    $('swap-text').textContent = '«' + find(id).text + '» стане на місце задачі, яку обереш. Та повернеться в «Далі».';
+    $('swap-list').replaceChildren(...inPlace('focus').map((old) => h('button', {
+      class: 'plan-row pick', 'data-color': colorOf(old.project),
+      onclick: () => {
+        $('swap-dialog').close();
+        const fresh = find(id);
+        const out = find(old.id);
+        if (!fresh || !out || out.place !== 'focus') return;
+        commit(() => { const { pos } = out; place(out, 'next'); place(fresh, 'focus'); fresh.pos = pos; }, 'Замінено у фокусі', true);
+      }
+    }, h('span', { class: 'open' }, h('span', { class: 't' }, old.text), meta(old, true)))));
+    $('swap-dialog').showModal();
+  }
+  // Перенести на інший день двома дотиками.
+  function openMove(id) {
+    const t = find(id);
+    const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); };
+    const monday = (8 - new Date().getDay()) % 7 || 7;
+    const days = [['Сьогодні', 0], ['Завтра', 1], ...(monday > 1 ? [['Понеділок', monday]] : []), ...(monday < 7 ? [['Через тиждень', 7]] : [])];
+    const go = (date) => {
+      $('move-dialog').close();
+      const now = find(id);
+      if (now) commit(() => { now.date = date; if (!date) now.time = ''; }, date ? 'Перенесено: ' + dueText(now.date === date ? now : { date }) : 'Термін знято', true);
+    };
+    $('move-text').textContent = t.text;
+    $('move-list').replaceChildren(
+      ...days.map(([name, n]) => h('button', { class: 'btn quiet day', onclick: () => go(plus(n)) }, name, n > 1 ? h('span', null, shortDay.format(new Date(plus(n) + 'T12:00'))) : '')),
+      ...(t.date && !t.repeat ? [h('button', { class: 'btn quiet day', onclick: () => go('') }, 'Без терміну')] : []),
+      h('button', { class: 'btn quiet day', onclick: () => { $('move-dialog').close(); openTask(id); $('f-date').focus(); } }, 'Інша дата'));
+    $('move-dialog').showModal();
   }
 
   // ---------- Малювання ----------
@@ -200,17 +238,39 @@
   }
   const opener = (t, ...extra) => h('button', { class: 'open', onclick: () => openTask(t.id) }, ...extra, h('span', { class: 't' }, t.text), meta(t, true));
 
-  function item(t, action) {
+  const ICONS = {
+    done: 'M4 10.5l4 4 8-9',
+    focus: 'M10 2.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15M10 7a3 3 0 1 0 0 6a3 3 0 1 0 0-6',
+    move: 'M3.5 5h13v11.5h-13zM3.5 8.5h13M7 2.8v3.4M13 2.8v3.4',
+    back: 'M8 4.5L3.5 9L8 13.5M3.5 9h8a5 5 0 0 1 5 5v2'
+  };
+  function icon(name) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 20 20');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', ICONS[name]);
+    svg.append(path);
+    return svg;
+  }
+  // На комп'ютері кнопка з написом, на телефоні лишається значок.
+  const act = (name, label, onclick, t) => h('button', { class: 'btn quiet act', 'aria-label': label + ': ' + t.text, title: label, onclick }, icon(name), h('span', null, label));
+  const moveBtn = (t) => act('move', 'Перенести', () => openMove(t.id), t);
+
+  function item(t, ...actions) {
     return h('div', { class: 'item' + (t.place === 'done' ? ' done' : '') },
       t.place === 'done' ? null : h('button', { class: 'check', 'aria-label': 'Готово: ' + t.text, title: 'Готово', onclick: () => finish(t.id) }),
-      h('span', { class: 'dot', 'data-color': colorOf(t.project), 'aria-hidden': 'true' }), opener(t), action);
+      h('span', { class: 'dot', 'data-color': colorOf(t.project), 'aria-hidden': 'true' }), opener(t), ...actions);
   }
   const fill = (el, nodes, empty) => el.replaceChildren(...(nodes.length ? nodes : [h('p', { class: 'empty' }, empty)]));
 
   function render() {
     if (filter && !data.projects.some((p) => p.id === filter)) filter = '';
     const focus = inPlace('focus');
-    const seen = (t) => !filter || t.project === filter;
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const seen = (t) => (!filter || t.project === filter)
+      && (!words.length || words.every((w) => (t.text + ' ' + t.note + ' ' + projectName(t.project)).toLowerCase().includes(w)));
     const doneToday = inPlace('done').filter((t) => ymd(new Date(t.doneAt)) === today()).sort((a, b) => b.doneAt - a.doneAt);
     const open = data.tasks.filter((t) => t.place !== 'done');
 
@@ -219,7 +279,8 @@
       ? h('article', { class: 'card now', 'data-color': colorOf(t.project) }, opener(t, h('span', { class: 'm' }, 'Зараз')),
         h('div', { class: 'buttons' }, btn('Готово', 'ink', () => finish(t.id), t), btn('Відкласти', 'white', () => later(t.id), t)))
       : h('article', { class: 'card', 'data-color': colorOf(t.project) }, opener(t),
-        h('button', { class: 'round go', 'aria-label': 'Почати: ' + t.text, title: 'Почати зараз', onclick: () => start(t.id) })));
+        h('div', { class: 'pair' }, h('button', { class: 'round', 'aria-label': 'Готово: ' + t.text, title: 'Готово', onclick: () => finish(t.id) }, icon('done')),
+          h('button', { class: 'round go', 'aria-label': 'Почати: ' + t.text, title: 'Почати зараз', onclick: () => start(t.id) }))));
     if (!focus.length) cards.push(h('div', { class: 'slot wide' }, data.tasks.length
       ? 'Фокус порожній. Візьми задачу зі списку «Далі».'
       : 'Тут будуть до 5 задач, над якими працюєш зараз. Додай першу.'));
@@ -230,20 +291,43 @@
     $('late').hidden = !missed.length;
     if (missed.length) {
       $('late').textContent = 'Не загуби: ' + missed[0].text + (missed.length > 1 ? ' і ще ' + (missed.length - 1) : '') + ' (прострочено)';
-      $('late').onclick = () => openTask(missed[0].id);
+      $('late').onclick = () => {
+        if (missed.length === 1) return openTask(missed[0].id);
+        filter = '';
+        query = $('search').value = '';
+        folded.delete('late');
+        render();
+        setView('all');
+        $('next').scrollIntoView({ block: 'center' });
+      };
     }
 
-    const full = isFull();
-    fill($('next'), inPlace('next').filter(seen).sort(byDue).map((t) => {
-      const b = btn('У фокус', 'quiet', () => focusOn(t.id), t);
-      b.disabled = full;
-      if (full) b.title = 'У фокусі вже 5 задач';
-      return item(t, b);
-    }), 'Черга порожня.');
-    fill($('wait'), inPlace('wait').filter(seen).sort(byDue).map((t) => item(t, btn('Є відповідь', 'quiet', () => reopen(t.id), t))), 'Ні на кого не чекаєш.');
-    const done = doneToday.filter(seen);
+    // «Далі» за групами. Далекі групи довгого списку згорнуто, доки їх не відкрито.
+    const narrowed = !!filter || words.length > 0;
+    const now = new Date();
+    const sunday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ((7 - now.getDay()) % 7), 12);
+    const groupOf = (t) => (!t.date ? 'none' : isLate(t) ? 'late' : t.date === today() ? 'today' : t.date <= ymd(sunday) ? 'week' : 'later');
+    const queue = inPlace('next').filter(seen).sort(byDue);
+    const toRow = (t) => item(t, moveBtn(t), act('focus', 'У фокус', () => focusOn(t.id), t));
+    const groups = [
+      ['focus', 'У фокусі', focus.filter(seen).map((t) => item(t, moveBtn(t), act('back', 'Відкласти', () => later(t.id), t)))],
+      ...[['late', 'Прострочено'], ['today', 'Сьогодні'], ['week', 'Цей тиждень'], ['later', 'Пізніше'], ['none', 'Без терміну']]
+        .map(([key, name]) => [key, name, queue.filter((t) => groupOf(t) === key).map(toRow)])
+    ].filter(([, , rows]) => rows.length).map(([key, name, rows]) => {
+      const far = key === 'focus' || (queue.length > 8 && (key === 'later' || key === 'none'));
+      const box = h('details', { class: 'group' + (key === 'focus' && !narrowed ? ' phone-group' : ''), 'data-group': key },
+        h('summary', null, name, h('span', null, String(rows.length))), ...rows);
+      box.open = narrowed || !(folded.has(key) ? folded.get(key) : far);
+      box.querySelector('summary').addEventListener('click', () => { if (!narrowed) folded.set(key, box.open); });
+      return box;
+    });
+    $('next').replaceChildren(...groups, ...(queue.length ? [] : [h('p', { class: 'empty' }, narrowed ? 'Нічого не знайдено.' : 'Черга порожня.')]));
+    fill($('wait'), inPlace('wait').filter(seen).sort(byDue).map((t) => item(t, moveBtn(t), act('back', 'Є відповідь', () => reopen(t.id), t))), narrowed ? 'Нічого не знайдено.' : 'Ні на кого не чекаєш.');
+    // Пошук бачить і давно зроблене.
+    const done = (words.length ? inPlace('done').sort((x, y) => y.doneAt - x.doneAt).slice(0, 200) : doneToday).filter(seen);
+    $('done-title').textContent = words.length ? 'Зроблено' : 'Зроблено сьогодні';
     $('done-box').hidden = !done.length;
-    fill($('done'), done.map((t) => item(t, btn('Повернути', 'quiet', () => undone(t.id), t))), '');
+    fill($('done'), done.map((t) => item(t, act('back', 'Повернути', () => undone(t.id), t))), '');
 
     const entries = [{ id: '', name: 'Усі задачі' }, ...sortedProjects()];
     document.querySelectorAll('[data-projects]').forEach((box) => {
@@ -372,6 +456,12 @@
   $('quick-text').addEventListener('input', () => heard($('quick-hint'), $('quick-text').value));
   $('f-text').addEventListener('input', () => { if (!editing) heard($('task-hint'), $('f-text').value); });
 
+  // Enter зберігає, Shift+Enter починає новий рядок.
+  $('f-text').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('task-form').requestSubmit(); }
+  });
+  $('search').addEventListener('input', () => { query = $('search').value.trim(); render(); });
+
   $('task-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const typed = $('f-text').value.trim();
@@ -489,7 +579,7 @@
       KINDS.forEach((k) => data[k].forEach((x) => { x.at = x.at || Date.now(); x.dirty = true; }));
       save();
     },
-    wipe() { data = blank(); undoList = null; $('toast').hidden = true; save(); render(); },
+    wipe() { data = blank(); filter = ''; query = $('search').value = ''; undoList = null; $('toast').hidden = true; save(); render(); },
     pending: () => [...KINDS.flatMap((kind) => data[kind].filter((x) => x.dirty).map((item) => ({ kind, item }))),
       ...data.gone.filter((g) => g.dirty).map((g) => ({ kind: g.kind, item: { id: g.id, at: g.at, gone: true } }))].map(clone),
     sent(list) {
@@ -497,7 +587,8 @@
       save();
     },
     // Новіша зміна перемагає.
-    merge(kind, rows) {
+    mark: (kind) => data.marks[kind] || '',
+    merge(kind, rows, mark) {
       let changed = false;
       rows.forEach(({ gone, ...row }) => {
         const mine = sameItem(kind, row.id);
@@ -508,7 +599,10 @@
         if (gone) data.gone.push({ kind, id: row.id, at: row.at, dirty: false });
         else data[kind].push({ ...row, dirty: false });
       });
-      if (changed) { save(); render(); }
+      const moved = mark && mark !== data.marks[kind];
+      if (moved) data.marks[kind] = mark;
+      if (changed || moved) save();
+      if (changed) render();
     },
     // Два пристрої могли разом набрати понад 5 задач у фокусі.
     trimFocus() {
@@ -532,6 +626,8 @@
     document.querySelectorAll('[data-sync-status]').forEach((el) => {
       el.textContent = s.signedIn ? s.name + (s.text === 'Синхронізовано' ? '' : ': ' + s.text.toLowerCase()) : s.text;
       el.title = s.signedIn ? s.text : '';
+      // На телефоні рядок потрібен лише тоді, коли щось не так.
+      if (el.classList.contains('sync-line')) el.hidden = s.text === 'Синхронізовано' || s.text === 'Синхронізую…';
     });
     $('account-text').textContent = 'Логін: ' + s.email.replace('@ifdelegateua.github.io', '') + '. ' + s.text + '.';
     if (document.activeElement !== $('a-name')) $('a-name').value = s.name;
