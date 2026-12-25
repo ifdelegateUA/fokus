@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'">
+<title>Фокус</title>
+<meta name="description" content="Робочі задачі у фокусі: не більше п'яти за раз.">
+<meta name="theme-color" content="#eceff4">
+<meta name="apple-mobile-web-app-title" content="Фокус">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="styles.css">
+<script src="app.js" defer></script>
+</head>
+<body data-view="focus">
+<div class="app">
+  <nav class="side" aria-label="Проєкти">
+    <div class="brand">Фокус</div>
+    <div class="projects" data-projects></div>
+    <div class="side-foot">
+      <button type="button" class="side-btn" data-open="settings">Проєкти й копія даних</button>
+    </div>
+  </nav>
+
+  <main>
+    <form class="quick" id="quick">
+      <input id="quick-text" aria-label="Нова задача" placeholder="Нова задача, Enter щоб додати" maxlength="300" autocomplete="off">
+      <button type="submit" class="btn primary">Додати</button>
+    </form>
+
+    <section class="focus-section">
+      <div class="head">
+        <h1>У фокусі</h1>
+        <span class="muted" id="focus-note" aria-live="polite"></span>
+      </div>
+      <div class="focus-grid" id="focus"></div>
+      <button type="button" class="late" id="late" hidden></button>
+    </section>
+
+    <section class="all-section">
+      <div class="head only-phone">
+        <h1>Усі задачі</h1>
+        <button type="button" class="btn quiet" data-open="settings">Налаштування</button>
+      </div>
+      <div class="projects chips only-phone" data-projects></div>
+      <div class="columns">
+        <div class="col col-next">
+          <h2>Далі</h2>
+          <div class="list" id="next"></div>
+        </div>
+        <div class="col col-wait">
+          <h2>Чекаю на інших</h2>
+          <div class="list" id="wait"></div>
+          <div id="done-box">
+            <h2>Зроблено сьогодні</h2>
+            <div class="list" id="done"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabs" aria-label="Розділи">
+    <button type="button" data-tab="focus">Фокус</button>
+    <button type="button" data-tab="all">Усі задачі</button>
+    <button type="button" data-open="task">Додати</button>
+  </nav>
+</div>
+
+<dialog id="task-dialog" aria-labelledby="task-title">
+  <form id="task-form" method="dialog">
+    <h2 id="task-title">Нова задача</h2>
+    <textarea id="f-text" aria-label="Що треба зробити" placeholder="Що треба зробити?" maxlength="300" rows="3" required></textarea>
+    <fieldset>
+      <legend>Куди</legend>
+      <div class="picks">
+        <label><input type="radio" name="place" value="focus"><span>У фокус</span></label>
+        <label><input type="radio" name="place" value="next"><span>Далі</span></label>
+        <label><input type="radio" name="place" value="wait"><span>Чекаю</span></label>
+      </div>
+      <p class="hint" id="f-full" hidden>У фокусі вже 5 задач. Щоб додати ще одну, заверши або відклади якусь із них.</p>
+    </fieldset>
+    <label class="field">Проєкт <select id="f-project"></select></label>
+    <div class="two">
+      <label class="field">Дата <input type="date" id="f-date"></label>
+      <label class="field">Час <input type="time" id="f-time"></label>
+    </div>
+    <label class="field">Нотатка <textarea id="f-note" rows="2" maxlength="2000" placeholder="Посилання, деталі, на кого чекаю"></textarea></label>
+    <div class="actions">
+      <button type="submit" class="btn primary grow">Зберегти</button>
+      <button type="button" class="btn quiet" data-close>Скасувати</button>
+      <button type="button" class="btn danger" id="f-delete">Видалити</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+  <div class="sheet">
+    <h2 id="settings-title">Проєкти й копія даних</h2>
+    <div id="project-list"></div>
+    <form id="project-form" class="row">
+      <input id="p-name" aria-label="Назва нового проєкту" placeholder="Новий проєкт" maxlength="60" autocomplete="off">
+      <button type="submit" class="btn primary">Додати</button>
+    </form>
+    <h3>Копія даних</h3>
+    <p class="hint">Задачі зберігаються лише в цьому браузері на цьому пристрої. Зберігай копію час від часу або перенось її на інший пристрій.</p>
+    <div class="actions">
+      <button type="button" class="btn quiet" id="export">Зберегти копію</button>
+      <button type="button" class="btn quiet" id="import">Відновити з копії</button>
+      <input type="file" id="import-file" accept="application/json,.json" hidden>
+    </div>
+    <div class="actions"><button type="button" class="btn primary grow" data-close>Готово</button></div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden><span id="toast-text"></span><button type="button" id="toast-undo">Повернути</button></div>
+</body>
+</html>
