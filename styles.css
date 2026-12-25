@@ -93,10 +93,10 @@ main{flex:1;min-width:0;max-width:1240px;margin:0 auto;padding:28px 32px 48px;di
 
 dialog{border:0;border-radius:18px;padding:0;width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--card);color:var(--ink)}
 dialog::backdrop{background:rgba(10,12,18,.55)}
-dialog form:not(.row),.sheet{padding:24px;display:flex;flex-direction:column;gap:18px}
+#task-form,.sheet{padding:24px;display:flex;flex-direction:column;gap:18px}
 dialog h2{font-size:22px}
-textarea,select,input[type=date],input[type=time]{width:100%;min-width:0;border:1px solid var(--edge);border-radius:10px;background:var(--card);padding:10px 14px}
-select,input[type=date],input[type=time]{height:48px;-webkit-appearance:none;appearance:none}
+textarea,select,input[type=date],input[type=time],input[type=email],input[type=password]{width:100%;min-width:0;border:1px solid var(--edge);border-radius:10px;background:var(--card);padding:10px 14px}
+select,input[type=date],input[type=time],input[type=email],input[type=password]{height:48px;-webkit-appearance:none;appearance:none}
 textarea{resize:vertical;display:block}
 #f-text{font-size:19px;border:2px solid var(--accent)}
 .field{display:flex;flex-direction:column;gap:6px;font-size:15px;font-weight:600;min-width:0}
@@ -113,6 +113,11 @@ legend{padding:0 0 6px;font-size:15px;font-weight:600}
 .picks input:focus-visible+span{outline:3px solid var(--edge);outline-offset:2px}
 .hint{font-size:14px;color:var(--muted);margin-top:8px}
 .sheet .hint{margin-top:-10px}
+.login,.account{display:flex;flex-direction:column;gap:12px;align-items:stretch}
+.login .hint{margin:0}
+.account p{overflow-wrap:anywhere}
+.error{color:var(--late);font-size:15px}
+.sync-line{border:0;background:transparent;padding:0;min-height:32px;color:var(--muted);font-size:14px;text-align:left}
 .actions{display:flex;flex-wrap:wrap;gap:8px}
 .project-row{display:flex;gap:8px;margin-bottom:8px}
 .project-row input{flex:1;min-width:0;height:46px;border:1px solid var(--edge);border-radius:10px;background:var(--card);padding:0 14px}

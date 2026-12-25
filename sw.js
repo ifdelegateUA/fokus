@@ -1,10 +1,10 @@
 // Спершу мережа, щоб оновлення приходили одразу; без інтернету беремо збережену копію.
-const CACHE = 'fokus-1';
-const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
+const CACHE = 'fokus-2';
+const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'sync.js', 'manifest.webmanifest',
   'fonts/golos-cyrillic.woff2', 'fonts/golos-latin.woff2', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 // Адреса github.io спільна для всіх твоїх проєктів, тому чистимо лише свої копії.
@@ -19,7 +19,7 @@ self.addEventListener('fetch', (e) => {
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     try {
-      const fresh = await fetch(e.request);
+      const fresh = await fetch(e.request, { cache: 'no-cache' });
       if (fresh.ok) e.waitUntil(cache.put(e.request, fresh.clone()));
       return fresh;
     } catch {

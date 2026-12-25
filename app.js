@@ -1,4 +1,5 @@
 'use strict';
+/* global Sync */
 (() => {
   const FOCUS_LIMIT = 5;
   const KEY = 'fokus.v1';
@@ -7,6 +8,10 @@
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
   // ---------- Дані ----------
+  // at: коли змінено; dirty: зміну ще не надіслано; pos: порядок; gone: видалене, про що мають дізнатися інші пристрої.
+  const KINDS = ['tasks', 'projects'];
+  const blank = () => ({ projects: [], tasks: [], gone: [], user: '' });
+  const num = (v, other) => (v !== null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : other);
   const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(new Date(v + 'T00:00'));
   const isTime = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 
@@ -21,36 +26,39 @@
     };
     const projects = raw.projects
       .filter((p) => p && typeof p.name === 'string' && p.name.trim())
-      .map((p) => ({ id: id(p.id), name: p.name.trim().slice(0, 60) }));
+      .map((p, i) => ({ id: id(p.id), name: p.name.trim().slice(0, 60), pos: num(p.pos, i), at: num(p.at, 0), dirty: !!p.dirty }));
     const known = new Set(projects.map((p) => p.id));
-    let inFocus = 0;
     const tasks = raw.tasks
       .filter((t) => t && typeof t.text === 'string' && t.text.trim())
-      .map((t) => {
-        let place = PLACES.includes(t.place) ? t.place : 'next';
-        if (place === 'focus' && ++inFocus > FOCUS_LIMIT) place = 'next';
+      .map((t, i) => {
+        const place = PLACES.includes(t.place) ? t.place : 'next';
         const date = isDate(t.date) ? t.date : '';
         return {
           id: id(t.id), text: t.text.trim().slice(0, 300), place,
           project: known.has(t.project) ? t.project : '',
           date, time: date && isTime(t.time) ? t.time : '',
           note: typeof t.note === 'string' ? t.note.slice(0, 2000) : '',
-          doneAt: place === 'done' ? Number(t.doneAt) || Date.now() : 0
+          doneAt: place === 'done' ? num(t.doneAt, Date.now()) : 0,
+          pos: num(t.pos, i), at: num(t.at, 0), dirty: !!t.dirty
         };
       });
-    return { projects, tasks };
+    tasks.filter((t) => t.place === 'focus').sort((a, b) => a.pos - b.pos).slice(FOCUS_LIMIT).forEach((t) => { t.place = 'next'; });
+    const gone = (Array.isArray(raw.gone) ? raw.gone : [])
+      .filter((g) => g && typeof g.id === 'string' && !ids.has(g.id) && KINDS.includes(g.kind))
+      .map((g) => ({ kind: g.kind, id: g.id, at: num(g.at, 0), dirty: !!g.dirty }));
+    return { projects, tasks, gone, user: typeof raw.user === 'string' ? raw.user : '' };
   }
 
   function load() {
     try {
-      return clean(JSON.parse(localStorage.getItem(KEY))) || { projects: [], tasks: [] };
-    } catch { return { projects: [], tasks: [] }; }
+      return clean(JSON.parse(localStorage.getItem(KEY))) || blank();
+    } catch { return blank(); }
   }
 
   let data = load();
   let filter = '';
   let editing = null;
-  let undoData = null;
+  let undoList = null;
   let toastTimer = 0;
 
   function save() {
@@ -58,14 +66,38 @@
     catch { return false; }
   }
 
-  // Кожна зміна йде через commit: зберегти, перемалювати, дати змогу повернути.
+  const content = ({ at, dirty, ...rest }) => JSON.stringify(rest);
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+
+  // Кожна зміна йде через commit: він сам знаходить, що змінилося, позначає це для
+  // синхронізації, зберігає й пам'ятає попередній стан лише змінених записів.
   function commit(change, message, canUndo) {
-    const before = JSON.stringify(data);
+    const before = {};
+    KINDS.forEach((k) => { before[k] = new Map(data[k].map((x) => [x.id, clone(x)])); });
     change();
+    const undo = [];
+    KINDS.forEach((kind) => {
+      const left = before[kind];
+      data[kind].forEach((x) => {
+        const old = left.get(x.id);
+        left.delete(x.id);
+        if (old && content(old) === content(x)) { x.at = old.at; x.dirty = old.dirty; return; }
+        const tomb = data.gone.find((g) => g.kind === kind && g.id === x.id);
+        x.at = Math.max(Date.now(), (old || tomb || { at: 0 }).at + 1);
+        x.dirty = true;
+        if (tomb) data.gone = data.gone.filter((g) => g !== tomb);
+        undo.push({ kind, id: x.id, old: old || null });
+      });
+      left.forEach((old, id) => {
+        data.gone.push({ kind, id, at: Math.max(Date.now(), old.at + 1), dirty: true });
+        undo.push({ kind, id, old });
+      });
+    });
     const saved = save();
     render();
     if (!saved) toast('Не вдалося зберегти. Перевір, чи не вимкнено сховище браузера.');
-    else if (message) toast(message, canUndo ? before : null);
+    else if (message) toast(message, canUndo ? undo : null);
+    if (undo.length) Sync.soon();
   }
 
   // ---------- Дати ----------
@@ -88,14 +120,14 @@
 
   // ---------- Дії ----------
   const find = (id) => data.tasks.find((t) => t.id === id);
-  const inPlace = (place) => data.tasks.filter((t) => t.place === place);
+  const inPlace = (place) => data.tasks.filter((t) => t.place === place).sort((a, b) => a.pos - b.pos);
   const isFull = () => inPlace('focus').length >= FOCUS_LIMIT;
 
+  const lastPos = () => Math.max(0, ...data.tasks.map((t) => t.pos)) + 1;
   function place(t, where, first) {
-    data.tasks = data.tasks.filter((x) => x !== t);
+    t.pos = first ? Math.min(0, ...data.tasks.map((x) => x.pos)) - 1 : lastPos();
     t.place = where;
     t.doneAt = where === 'done' ? Date.now() : 0;
-    if (first) data.tasks.unshift(t); else data.tasks.push(t);
   }
   const finish = (id) => commit(() => place(find(id), 'done'), 'Зроблено', true);
   const later = (id) => commit(() => place(find(id), 'next'), 'Відкладено в «Далі»', true);
@@ -120,6 +152,7 @@
     return el;
   }
   const btn = (label, cls, onclick, task) => h('button', { class: 'btn ' + cls, onclick, ...(task ? { 'aria-label': label + ': ' + task.text } : {}) }, label);
+  const sortedProjects = () => [...data.projects].sort((a, b) => a.pos - b.pos);
   const projectName = (id) => (data.projects.find((p) => p.id === id) || {}).name || '';
 
   function opener(t, prefix) {
@@ -180,7 +213,7 @@
     $('done-box').hidden = !done.length;
     fill($('done'), done.map((t) => item(t, btn('Повернути', 'quiet', () => reopen(t.id), t))), '');
 
-    const entries = [{ id: '', name: 'Усі задачі' }, ...data.projects];
+    const entries = [{ id: '', name: 'Усі задачі' }, ...sortedProjects()];
     document.querySelectorAll('[data-projects]').forEach((box) => {
       const scroll = box.scrollLeft;
       box.replaceChildren(...entries.map((p) => h('button', {
@@ -198,16 +231,24 @@
     window.scrollTo(0, 0);
   }
 
-  function toast(text, before) {
+  function toast(text, undo) {
     clearTimeout(toastTimer);
-    undoData = before || null;
+    undoList = undo || null;
     $('toast-text').textContent = text;
-    $('toast-undo').hidden = !undoData;
+    $('toast-undo').hidden = !undoList;
     $('toast').hidden = false;
     toastTimer = setTimeout(() => { $('toast').hidden = true; }, 6000);
   }
   $('toast-undo').addEventListener('click', () => {
-    if (undoData) { data = JSON.parse(undoData); save(); render(); renderProjects(); }
+    const list = undoList;
+    undoList = null;
+    if (list) {
+      commit(() => list.forEach(({ kind, id, old }) => {
+        data[kind] = data[kind].filter((x) => x.id !== id);
+        if (old) data[kind].push(clone(old));
+      }));
+      renderProjects();
+    }
     $('toast').hidden = true;
   });
 
@@ -219,7 +260,7 @@
     const where = t ? t.place : 'next';
     $('task-title').textContent = t ? 'Задача' : 'Нова задача';
     $('f-text').value = t ? t.text : '';
-    $('f-project').replaceChildren(h('option', { value: '' }, 'Без проєкту'), ...data.projects.map((p) => h('option', { value: p.id }, p.name)));
+    $('f-project').replaceChildren(h('option', { value: '' }, 'Без проєкту'), ...sortedProjects().map((p) => h('option', { value: p.id }, p.name)));
     $('f-project').value = t ? t.project : filter;
     $('f-date').value = t ? t.date : '';
     $('f-time').value = t ? t.time : '';
@@ -245,7 +286,7 @@
     const t = editing && find(editing);
     commit(() => {
       if (t) { Object.assign(t, values); if (t.place !== where) place(t, where); }
-      else data.tasks.push({ id: uid(), place: where, doneAt: 0, ...values });
+      else data.tasks.push({ id: uid(), place: where, doneAt: 0, pos: lastPos(), ...values });
     }, t ? '' : 'Задачу додано');
     $('task-dialog').close();
   });
@@ -259,18 +300,19 @@
     e.preventDefault();
     const text = $('quick-text').value.trim();
     if (!text) return;
-    commit(() => data.tasks.push({ id: uid(), text, place: 'next', project: filter, date: '', time: '', note: '', doneAt: 0 }), 'Додано в «Далі»', true);
+    commit(() => data.tasks.push({ id: uid(), text, place: 'next', project: filter, date: '', time: '', note: '', doneAt: 0, pos: lastPos() }), 'Додано в «Далі»', true);
     $('quick-text').value = '';
   });
 
   // ---------- Проєкти й копія ----------
   function renderProjects() {
-    $('project-list').replaceChildren(...data.projects.map((p) => {
+    $('project-list').replaceChildren(...sortedProjects().map((p) => {
       const input = h('input', { 'aria-label': 'Назва проєкту', maxlength: '60' });
       input.value = p.name;
       input.addEventListener('change', () => {
         const name = input.value.trim();
-        if (name) commit(() => { p.name = name; }); else input.value = p.name;
+        const now = data.projects.find((x) => x.id === p.id);
+        if (name && now) commit(() => { now.name = name; }); else input.value = p.name;
       });
       return h('div', { class: 'project-row' }, input, h('button', {
         class: 'btn danger', 'aria-label': 'Прибрати проєкт ' + p.name,
@@ -288,14 +330,14 @@
     e.preventDefault();
     const name = $('p-name').value.trim();
     if (!name) return;
-    commit(() => data.projects.push({ id: uid(), name }));
+    commit(() => data.projects.push({ id: uid(), name, pos: Math.max(0, ...data.projects.map((p) => p.pos)) + 1 }));
     $('p-name').value = '';
     renderProjects();
   });
 
   $('export').addEventListener('click', async () => {
     const name = 'fokus-' + today() + '.json';
-    const file = new File([JSON.stringify(data, null, 2)], name, { type: 'application/json' });
+    const file = new File([JSON.stringify({ projects: data.projects, tasks: data.tasks }, null, 2)], name, { type: 'application/json' });
     // На iPhone зручніше через «Поділитися», на комп'ютері через завантаження.
     if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file] }); return; }
@@ -316,7 +358,71 @@
     e.target.value = '';
     $('settings-dialog').close();
     if (!next) return toast('Це не схоже на копію «Фокуса». Нічого не змінено.');
-    commit(() => { data = next; }, 'Відновлено з копії. Задач: ' + next.tasks.length, true);
+    commit(() => { data.tasks = next.tasks; data.projects = next.projects; }, 'Відновлено з копії. Задач: ' + next.tasks.length, true);
+  });
+
+  // ---------- Синхронізація ----------
+  const sameItem = (kind, id) => data[kind].find((x) => x.id === id) || data.gone.find((g) => g.kind === kind && g.id === id);
+  const store = {
+    get user() { return data.user; },
+    hasTasks: () => data.tasks.length > 0,
+    // Перший вхід: усе, що є на пристрої, треба надіслати.
+    claim(user) {
+      data.user = user;
+      KINDS.forEach((k) => data[k].forEach((x) => { x.at = x.at || Date.now(); x.dirty = true; }));
+      save();
+    },
+    wipe() { data = blank(); undoList = null; $('toast').hidden = true; save(); render(); },
+    pending: () => [...KINDS.flatMap((kind) => data[kind].filter((x) => x.dirty).map((item) => ({ kind, item }))),
+      ...data.gone.filter((g) => g.dirty).map((g) => ({ kind: g.kind, item: { id: g.id, at: g.at, gone: true } }))].map(clone),
+    sent(list) {
+      list.forEach(({ kind, item }) => { const x = sameItem(kind, item.id); if (x && x.at === item.at) x.dirty = false; });
+      save();
+    },
+    // Новіша зміна перемагає.
+    merge(kind, rows) {
+      let changed = false;
+      rows.forEach(({ gone, ...row }) => {
+        const mine = sameItem(kind, row.id);
+        if (mine && mine.at >= row.at) return;
+        changed = true;
+        data[kind] = data[kind].filter((x) => x.id !== row.id);
+        data.gone = data.gone.filter((g) => !(g.kind === kind && g.id === row.id));
+        if (gone) data.gone.push({ kind, id: row.id, at: row.at, dirty: false });
+        else data[kind].push({ ...row, dirty: false });
+      });
+      if (changed) { save(); render(); }
+    },
+    // Два пристрої могли разом набрати понад 5 задач у фокусі.
+    trimFocus() {
+      const extra = inPlace('focus').slice(FOCUS_LIMIT);
+      if (extra.length) commit(() => extra.forEach((t) => place(t, 'next')), 'У фокусі було понад 5 задач. Зайві перенесено в «Далі».');
+    }
+  };
+
+  function showSync() {
+    const s = Sync.state();
+    document.querySelectorAll('[data-sync-status]').forEach((el) => { el.textContent = s.text; });
+    $('login').hidden = s.signedIn;
+    $('account').hidden = !s.signedIn;
+    $('account-text').textContent = s.email + '. ' + s.text + '.';
+    $('login-keep').hidden = !!data.user || !data.tasks.length;
+  }
+  $('login').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('login-go').disabled = true;
+    $('login-error').hidden = true;
+    const error = await Sync.login($('l-email').value.trim(), $('l-password').value);
+    $('login-go').disabled = false;
+    $('l-password').value = '';
+    $('login-error').textContent = error;
+    $('login-error').hidden = !error;
+    if (!error) renderProjects();
+  });
+  $('sync-now').addEventListener('click', () => Sync.run());
+  $('logout').addEventListener('click', async () => {
+    const error = await Sync.logout();
+    if (error) { $('settings-dialog').close(); toast(error); } else renderProjects();
   });
 
   // ---------- Навігація ----------
@@ -334,6 +440,7 @@
 
   setView('focus');
   render();
+  Sync.start(store, showSync);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   if ('serviceWorker' in navigator && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

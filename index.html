@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://roytiyoxbwasybtyvsym.supabase.co; object-src 'none'; base-uri 'none'">
 <title>Фокус</title>
 <meta name="description" content="Робочі задачі у фокусі: не більше п'яти за раз.">
 <meta name="theme-color" content="#eceff4">
@@ -12,6 +12,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="stylesheet" href="styles.css">
+<script src="sync.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body data-view="focus">
@@ -20,7 +21,8 @@
     <div class="brand">Фокус</div>
     <div class="projects" data-projects></div>
     <div class="side-foot">
-      <button type="button" class="side-btn" data-open="settings">Проєкти й копія даних</button>
+      <button type="button" class="side-btn" data-open="settings" data-sync-status></button>
+      <button type="button" class="side-btn" data-open="settings">Налаштування</button>
     </div>
   </nav>
 
@@ -44,6 +46,7 @@
         <h1>Усі задачі</h1>
         <button type="button" class="btn quiet" data-open="settings">Налаштування</button>
       </div>
+      <button type="button" class="sync-line only-phone" data-open="settings" data-sync-status></button>
       <div class="projects chips only-phone" data-projects></div>
       <div class="columns">
         <div class="col col-next">
@@ -98,14 +101,31 @@
 
 <dialog id="settings-dialog" aria-labelledby="settings-title">
   <div class="sheet">
-    <h2 id="settings-title">Проєкти й копія даних</h2>
+    <h2 id="settings-title">Налаштування</h2>
+    <h3>Синхронізація</h3>
+    <form id="login" class="login">
+      <p class="hint">Увійди з тим самим акаунтом на телефоні й комп'ютері, і вони показуватимуть один список.</p>
+      <p class="hint" id="login-keep" hidden>Задачі з цього пристрою додадуться до спільного списку. Про всяк випадок спершу натисни «Зберегти копію» нижче.</p>
+      <label class="field">Email <input type="email" id="l-email" autocomplete="username" autocapitalize="none" required></label>
+      <label class="field">Пароль <input type="password" id="l-password" autocomplete="current-password" required></label>
+      <p class="error" id="login-error" role="alert" hidden></p>
+      <button type="submit" class="btn primary" id="login-go">Увійти</button>
+    </form>
+    <div id="account" class="account" hidden>
+      <p id="account-text"></p>
+      <div class="actions">
+        <button type="button" class="btn quiet" id="sync-now">Синхронізувати зараз</button>
+        <button type="button" class="btn plain" id="logout">Вийти</button>
+      </div>
+    </div>
+    <h3>Проєкти</h3>
     <div id="project-list"></div>
     <form id="project-form" class="row">
       <input id="p-name" aria-label="Назва нового проєкту" placeholder="Новий проєкт" maxlength="60" autocomplete="off">
       <button type="submit" class="btn primary">Додати</button>
     </form>
     <h3>Копія даних</h3>
-    <p class="hint">Задачі зберігаються лише в цьому браузері на цьому пристрої. Зберігай копію час від часу або перенось її на інший пристрій.</p>
+    <p class="hint">Файл з усіма задачами. Відновлення замінює поточний список, а після входу ще й на інших пристроях.</p>
     <div class="actions">
       <button type="button" class="btn quiet" id="export">Зберегти копію</button>
       <button type="button" class="btn quiet" id="import">Відновити з копії</button>
