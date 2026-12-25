@@ -1,9 +1,11 @@
 'use strict';
-/* global Sync */
+/* global Sync, Words */
 (() => {
   const FOCUS_LIMIT = 5;
   const KEY = 'fokus.v1';
   const PLACES = ['focus', 'next', 'wait', 'done'];
+  const COLORS = ['sky', 'pink', 'lime', 'orange', 'violet', 'mint', 'yellow'];
+  const PLAN_KEY = 'fokus.plan';
   const $ = (id) => document.getElementById(id);
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
@@ -26,7 +28,7 @@
     };
     const projects = raw.projects
       .filter((p) => p && typeof p.name === 'string' && p.name.trim())
-      .map((p, i) => ({ id: id(p.id), name: p.name.trim().slice(0, 60), pos: num(p.pos, i), at: num(p.at, 0), dirty: !!p.dirty }));
+      .map((p, i) => ({ id: id(p.id), name: p.name.trim().slice(0, 60), color: COLORS.includes(p.color) ? p.color : '', pos: num(p.pos, i), at: num(p.at, 0), dirty: !!p.dirty }));
     const known = new Set(projects.map((p) => p.id));
     const tasks = raw.tasks
       .filter((t) => t && typeof t.text === 'string' && t.text.trim())
@@ -38,6 +40,7 @@
           project: known.has(t.project) ? t.project : '',
           date, time: date && isTime(t.time) ? t.time : '',
           note: typeof t.note === 'string' ? t.note.slice(0, 2000) : '',
+          repeat: date && Words.isRepeat(t.repeat) ? t.repeat : '',
           doneAt: place === 'done' ? num(t.doneAt, Date.now()) : 0,
           pos: num(t.pos, i), at: num(t.at, 0), dirty: !!t.dirty
         };
@@ -66,7 +69,7 @@
     catch { return false; }
   }
 
-  const content = ({ at, dirty, ...rest }) => JSON.stringify(rest);
+  const content = ({ at, dirty, ...rest }) => JSON.stringify(Object.entries(rest).sort());
   const clone = (x) => JSON.parse(JSON.stringify(x));
 
   // Кожна зміна йде через commit: він сам знаходить, що змінилося, позначає це для
@@ -101,7 +104,7 @@
   }
 
   // ---------- Дати ----------
-  const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const { ymd } = Words;
   const today = () => ymd(new Date());
   const dayFormat = new Intl.DateTimeFormat('uk', { weekday: 'short', day: 'numeric', month: 'long' });
   const isLate = (t) => {
@@ -129,7 +132,29 @@
     t.place = where;
     t.doneAt = where === 'done' ? Date.now() : 0;
   }
-  const finish = (id) => commit(() => place(find(id), 'done'), 'Зроблено', true);
+  // Повторювана задача після завершення одразу отримує наступну дату. Ідентифікатор складено
+  // з дати, тож два пристрої не створять її двічі.
+  const nextId = (t, date) => t.id.split('~')[0] + '~' + date;
+  function finish(id) {
+    const t = find(id);
+    if (!t) return;
+    const date = t.repeat ? Words.next(t.repeat, t.date, today()) : '';
+    commit(() => {
+      place(t, 'done');
+      if (date && !find(nextId(t, date))) data.tasks.push({ ...clone(t), id: nextId(t, date), date, place: 'next', doneAt: 0, pos: lastPos(), at: 0 });
+    }, date ? 'Зроблено. Наступна: ' + dueText({ date }) : 'Зроблено', true);
+  }
+  // Якщо завершену повторювану задачу повернуто, її нечіпана наступна копія зайва.
+  function undone(id) {
+    const t = find(id);
+    commit(() => {
+      if (t.repeat) {
+        const date = Words.next(t.repeat, t.date, ymd(new Date(t.doneAt)));
+        data.tasks = data.tasks.filter((x) => !(x.id === nextId(t, date) && x.place === 'next' && x.text === t.text && x.note === t.note));
+      }
+      place(t, 'next');
+    }, 'Задача знову в «Далі»', true);
+  }
   const later = (id) => commit(() => place(find(id), 'next'), 'Відкладено в «Далі»', true);
   const start = (id) => commit(() => place(find(id), 'focus', true));
   const reopen = (id) => commit(() => place(find(id), 'next'), 'Задача знову в «Далі»', true);
@@ -155,23 +180,30 @@
   const sortedProjects = () => [...data.projects].sort((a, b) => a.pos - b.pos);
   const projectName = (id) => (data.projects.find((p) => p.id === id) || {}).name || '';
 
-  function opener(t, prefix) {
+  // Колір обирають у налаштуваннях; доки не обрано, береться за порядком.
+  const colorOf = (id) => {
+    const list = sortedProjects();
+    const i = list.findIndex((p) => p.id === id);
+    return i < 0 ? 'none' : list[i].color || COLORS[i % COLORS.length];
+  };
+  const freeColor = () => {
+    const used = data.projects.map((p) => colorOf(p.id));
+    return COLORS.reduce((best, c) => (used.filter((x) => x === c).length < used.filter((x) => x === best).length ? c : best));
+  };
+
+  function meta(t, withProject) {
     const due = dueText(t);
-    const project = projectName(t.project);
-    const meta = h('span', { class: 'm' });
-    if (prefix) meta.append(prefix + (project ? ': ' + project : ''));
-    else if (project) meta.append(project + (due ? ', ' : ''));
-    const dueEl = due ? h('span', { class: isLate(t) ? 'is-late' : '' }, due) : null;
-    const button = h('button', { class: 'open', onclick: () => openTask(t.id) });
-    if (prefix) button.append(meta, h('span', { class: 't' }, t.text), h('span', { class: 'm' }, dueEl || 'без терміну'));
-    else { if (dueEl) meta.append(dueEl); button.append(h('span', { class: 't' }, t.text), meta); }
-    return button;
+    const parts = [withProject && projectName(t.project), due && h('span', { class: isLate(t) ? 'is-late' : '' }, due), t.repeat && Words.repeatName(t.repeat)].filter(Boolean);
+    const el = h('span', { class: 'm' });
+    parts.forEach((p, i) => { if (i) el.append(', '); el.append(p); });
+    return el;
   }
+  const opener = (t, ...extra) => h('button', { class: 'open', onclick: () => openTask(t.id) }, ...extra, h('span', { class: 't' }, t.text), meta(t, true));
 
   function item(t, action) {
     return h('div', { class: 'item' + (t.place === 'done' ? ' done' : '') },
       t.place === 'done' ? null : h('button', { class: 'check', 'aria-label': 'Готово: ' + t.text, title: 'Готово', onclick: () => finish(t.id) }),
-      opener(t), action);
+      h('span', { class: 'dot', 'data-color': colorOf(t.project), 'aria-hidden': 'true' }), opener(t), action);
   }
   const fill = (el, nodes, empty) => el.replaceChildren(...(nodes.length ? nodes : [h('p', { class: 'empty' }, empty)]));
 
@@ -182,12 +214,12 @@
     const doneToday = inPlace('done').filter((t) => ymd(new Date(t.doneAt)) === today()).sort((a, b) => b.doneAt - a.doneAt);
     const open = data.tasks.filter((t) => t.place !== 'done');
 
-    $('focus-note').textContent = focus.length + ' з ' + FOCUS_LIMIT + (doneToday.length ? ', зроблено сьогодні: ' + doneToday.length : '');
+    $('focus-note').textContent = focus.length + ' з ' + FOCUS_LIMIT;
     const cards = focus.map((t, i) => i === 0
-      ? h('article', { class: 'card now' }, opener(t, 'Зараз'),
-        h('div', { class: 'buttons' }, btn('Готово', 'primary', () => finish(t.id), t), btn('Відкласти', 'quiet', () => later(t.id), t)))
-      : h('article', { class: 'card' }, opener(t),
-        h('div', { class: 'buttons' }, btn('Почати', 'quiet', () => start(t.id), t), btn('Відкласти', 'plain later', () => later(t.id), t))));
+      ? h('article', { class: 'card now', 'data-color': colorOf(t.project) }, opener(t, h('span', { class: 'm' }, 'Зараз')),
+        h('div', { class: 'buttons' }, btn('Готово', 'ink', () => finish(t.id), t), btn('Відкласти', 'white', () => later(t.id), t)))
+      : h('article', { class: 'card', 'data-color': colorOf(t.project) }, opener(t),
+        h('button', { class: 'round go', 'aria-label': 'Почати: ' + t.text, title: 'Почати зараз', onclick: () => start(t.id) })));
     if (!focus.length) cards.push(h('div', { class: 'slot wide' }, data.tasks.length
       ? 'Фокус порожній. Візьми задачу зі списку «Далі».'
       : 'Тут будуть до 5 задач, над якими працюєш зараз. Додай першу.'));
@@ -211,17 +243,67 @@
     fill($('wait'), inPlace('wait').filter(seen).sort(byDue).map((t) => item(t, btn('Є відповідь', 'quiet', () => reopen(t.id), t))), 'Ні на кого не чекаєш.');
     const done = doneToday.filter(seen);
     $('done-box').hidden = !done.length;
-    fill($('done'), done.map((t) => item(t, btn('Повернути', 'quiet', () => reopen(t.id), t))), '');
+    fill($('done'), done.map((t) => item(t, btn('Повернути', 'quiet', () => undone(t.id), t))), '');
 
     const entries = [{ id: '', name: 'Усі задачі' }, ...sortedProjects()];
     document.querySelectorAll('[data-projects]').forEach((box) => {
       const scroll = box.scrollLeft;
       box.replaceChildren(...entries.map((p) => h('button', {
-        'aria-pressed': String(filter === p.id), onclick: () => { filter = p.id; render(); }
+        'data-color': p.id ? colorOf(p.id) : 'all', 'aria-pressed': String(filter === p.id), onclick: () => { filter = p.id; render(); }
       }, h('span', null, p.name), h('span', null, String(open.filter((t) => !p.id || t.project === p.id).length)))));
       box.scrollLeft = scroll;
     });
+
+    const plan = candidates();
+    let seenDay = '';
+    try { seenDay = localStorage.getItem(PLAN_KEY); } catch { /* без позначки */ }
+    $('plan-open').hidden = !plan.length;
+    $('morning').hidden = !plan.length || seenDay === today();
+    const lateCount = plan.filter(isLate).length;
+    $('morning-text').textContent = 'Що сьогодні головне?' + (focus.length ? ' У фокусі лишилося: ' + focus.length + '.' : '') + (lateCount ? ' Прострочено: ' + lateCount + '.' : '');
   }
+
+  // ---------- План на день ----------
+  // Спершу незавершене у фокусі, далі прострочене, сьогоднішнє й решта за терміном.
+  function candidates() {
+    const rank = (t) => (t.place === 'focus' ? 0 : isLate(t) ? 1 : t.date === today() ? 2 : 3);
+    return data.tasks.filter((t) => t.place === 'focus' || t.place === 'next' || (t.place === 'wait' && isLate(t)))
+      .sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? a.pos - b.pos : byDue(a, b)));
+  }
+  function planned() {
+    try { localStorage.setItem(PLAN_KEY, today()); } catch { /* запитаємо ще раз */ }
+  }
+  function openPlan() {
+    $('plan-list').replaceChildren(...candidates().map((t) => {
+      const box = h('input', { type: 'checkbox', value: t.id });
+      box.checked = t.place === 'focus';
+      const info = meta(t, true);
+      if (t.place === 'wait') info.append(', чекаю на інших');
+      return h('label', { class: 'plan-row', 'data-color': colorOf(t.project) }, box, h('span', { class: 'open' }, h('span', { class: 't' }, t.text), info));
+    }));
+    countPlan();
+    $('plan-dialog').showModal();
+  }
+  function countPlan() {
+    const boxes = [...$('plan-list').querySelectorAll('input')];
+    const n = boxes.filter((b) => b.checked).length;
+    $('plan-count').textContent = n + ' з ' + FOCUS_LIMIT;
+    boxes.forEach((b) => { b.disabled = !b.checked && n >= FOCUS_LIMIT; });
+  }
+  $('plan-list').addEventListener('change', countPlan);
+  $('plan-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const chosen = [...$('plan-list').querySelectorAll('input:checked')].map((b) => b.value).filter(find);
+    planned();
+    $('plan-dialog').close();
+    commit(() => {
+      inPlace('focus').forEach((t) => { if (!chosen.includes(t.id)) place(t, 'next'); });
+      chosen.forEach((id) => { if (find(id).place !== 'focus' && !isFull()) place(find(id), 'focus'); });
+    }, 'План на день готовий', true);
+  });
+  $('plan-open').addEventListener('click', openPlan);
+  $('morning-go').addEventListener('click', openPlan);
+  $('morning-skip').addEventListener('click', () => { planned(); render(); });
 
   function setView(view) {
     document.body.dataset.view = view;
@@ -258,13 +340,16 @@
     if (id && !t) return;
     editing = t ? t.id : null;
     const where = t ? t.place : 'next';
-    $('task-title').textContent = t ? 'Задача' : 'Нова задача';
+    $('task-title').textContent = t ? (t.repeat ? 'Повторювана задача' : 'Задача') : 'Нова задача';
     $('f-text').value = t ? t.text : '';
     $('f-project').replaceChildren(h('option', { value: '' }, 'Без проєкту'), ...sortedProjects().map((p) => h('option', { value: p.id }, p.name)));
     $('f-project').value = t ? t.project : filter;
     $('f-date').value = t ? t.date : '';
     $('f-time').value = t ? t.time : '';
     $('f-note').value = t ? t.note : '';
+    $('f-repeat').value = t ? t.repeat.split(':')[0] : '';
+    $('task-hint').hidden = true;
+    $('f-done').hidden = !t || where === 'done';
     const blocked = isFull() && where !== 'focus';
     document.querySelectorAll('[name=place]').forEach((r) => {
       r.checked = r.value === where || (where === 'done' && r.value === 'next');
@@ -276,20 +361,41 @@
     if (!t) $('f-text').focus();
   }
 
+  // Що розпізнано в рядку. Показуємо до збереження, щоб не було несподіванок.
+  function heard(el, text) {
+    const p = Words.parse(text, data.projects, new Date());
+    const parts = [p.date && dueText(p), Words.repeatName(p.repeat), p.project && projectName(p.project)].filter(Boolean);
+    el.textContent = parts.length ? '«' + p.text + '»: ' + parts.join(', ') : '';
+    el.hidden = !parts.length;
+    return p;
+  }
+  $('quick-text').addEventListener('input', () => heard($('quick-hint'), $('quick-text').value));
+  $('f-text').addEventListener('input', () => { if (!editing) heard($('task-hint'), $('f-text').value); });
+
   $('task-form').addEventListener('submit', (e) => {
     e.preventDefault();
-    const text = $('f-text').value.trim();
-    if (!text) { $('f-text').value = ''; $('f-text').focus(); return; }
-    const where = document.querySelector('[name=place]:checked').value;
-    const time = $('f-time').value;
-    const values = { text, project: $('f-project').value, date: $('f-date').value || (time ? today() : ''), time, note: $('f-note').value.trim() };
+    const typed = $('f-text').value.trim();
+    if (!typed) { $('f-text').value = ''; $('f-text').focus(); return; }
     const t = editing && find(editing);
+    // Поля, заповнені вручну, важливіші за розпізнане в тексті.
+    const p = editing ? { text: typed, date: '', time: '', project: '', repeat: '' } : Words.parse(typed, data.projects, new Date());
+    const where = document.querySelector('[name=place]:checked').value;
+    const time = $('f-time').value || p.time;
+    const pick = $('f-repeat').value || p.repeat.split(':')[0];
+    const date = $('f-date').value || p.date || (time || pick ? today() : '');
+    const repeat = t && t.date === date && t.repeat.split(':')[0] === pick ? t.repeat : Words.anchor(pick, date);
+    const project = p.project && $('f-project').value === filter ? p.project : $('f-project').value;
+    const values = { text: p.text, project, date, time, repeat, note: $('f-note').value.trim() };
     commit(() => {
-      if (t) { Object.assign(t, values); if (t.place !== where) place(t, where); }
+      if (t) { Object.assign(t, values); if (t.place !== where && !(t.place === 'done' && where === 'next')) place(t, where); }
       else data.tasks.push({ id: uid(), place: where, doneAt: 0, pos: lastPos(), ...values });
     }, t ? '' : 'Задачу додано');
     $('task-dialog').close();
+    if (t && thenFinish) finish(t.id);
   });
+  // «Готово» спершу зберігає правки, а тоді завершує задачу.
+  let thenFinish = false;
+  $('f-done').addEventListener('click', () => { thenFinish = true; $('task-form').requestSubmit(); thenFinish = false; });
   $('f-delete').addEventListener('click', () => {
     const id = editing;
     $('task-dialog').close();
@@ -298,10 +404,13 @@
 
   $('quick').addEventListener('submit', (e) => {
     e.preventDefault();
-    const text = $('quick-text').value.trim();
-    if (!text) return;
-    commit(() => data.tasks.push({ id: uid(), text, place: 'next', project: filter, date: '', time: '', note: '', doneAt: 0, pos: lastPos() }), 'Додано в «Далі»', true);
+    const typed = $('quick-text').value.trim();
+    if (!typed) return;
+    const p = Words.parse(typed, data.projects, new Date());
+    commit(() => data.tasks.push({ id: uid(), place: 'next', note: '', doneAt: 0, pos: lastPos(), ...p, project: p.project || filter }),
+      'Додано в «Далі»' + (p.date ? ': ' + dueText(p) : ''), true);
     $('quick-text').value = '';
+    $('quick-hint').hidden = true;
   });
 
   // ---------- Проєкти й копія ----------
@@ -314,7 +423,15 @@
         const now = data.projects.find((x) => x.id === p.id);
         if (name && now) commit(() => { now.name = name; }); else input.value = p.name;
       });
-      return h('div', { class: 'project-row' }, input, h('button', {
+      const swatch = h('button', {
+        class: 'swatch', 'data-color': colorOf(p.id), 'aria-label': 'Змінити колір: ' + p.name, title: 'Змінити колір',
+        onclick: () => {
+          const now = data.projects.find((x) => x.id === p.id);
+          if (now) commit(() => { now.color = COLORS[(COLORS.indexOf(colorOf(p.id)) + 1) % COLORS.length]; });
+          swatch.dataset.color = colorOf(p.id);
+        }
+      });
+      return h('div', { class: 'project-row' }, swatch, input, h('button', {
         class: 'btn danger', 'aria-label': 'Прибрати проєкт ' + p.name,
         onclick: () => {
           commit(() => {
@@ -330,7 +447,7 @@
     e.preventDefault();
     const name = $('p-name').value.trim();
     if (!name) return;
-    commit(() => data.projects.push({ id: uid(), name, pos: Math.max(0, ...data.projects.map((p) => p.pos)) + 1 }));
+    commit(() => data.projects.push({ id: uid(), name, color: freeColor(), pos: Math.max(0, ...data.projects.map((p) => p.pos)) + 1 }));
     $('p-name').value = '';
     renderProjects();
   });
@@ -436,7 +553,7 @@
   // Зміни в іншій вкладці та перехід через північ.
   addEventListener('storage', (e) => { if (e.key === KEY) { data = load(); render(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
-  setInterval(() => { if (!document.querySelector('dialog[open]') && !document.activeElement.closest('#focus, .list')) render(); }, 60000);
+  setInterval(() => { if (!document.querySelector('dialog[open]') && !document.activeElement.closest('#focus, .panel')) render(); }, 60000);
 
   setView('focus');
   render();

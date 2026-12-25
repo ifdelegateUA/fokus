@@ -6,59 +6,71 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://roytiyoxbwasybtyvsym.supabase.co; object-src 'none'; base-uri 'none'">
 <title>Фокус</title>
 <meta name="description" content="Робочі задачі у фокусі: не більше п'яти за раз.">
-<meta name="theme-color" content="#eceff4">
+<meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-title" content="Фокус">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="styles.css?v=3">
-<script src="sync.js?v=3" defer></script>
-<script src="app.js?v=3" defer></script>
+<link rel="stylesheet" href="styles.css?v=4">
+<script src="words.js?v=4" defer></script>
+<script src="sync.js?v=4" defer></script>
+<script src="app.js?v=4" defer></script>
 </head>
 <body data-view="focus">
 <div class="app">
-  <nav class="side" aria-label="Проєкти">
-    <div class="brand">Фокус</div>
+  <header class="top">
+    <h1 class="brand">Фокус</h1>
     <div class="projects" data-projects></div>
-    <div class="side-foot">
-      <button type="button" class="side-btn" data-open="settings" data-sync-status></button>
-      <button type="button" class="side-btn" data-open="settings">Налаштування</button>
-    </div>
-  </nav>
+    <button type="button" class="link sync-top" data-open="settings" data-sync-status></button>
+    <button type="button" class="link" data-open="settings">Налаштування</button>
+  </header>
 
   <main>
     <form class="quick" id="quick">
-      <input id="quick-text" aria-label="Нова задача" placeholder="Нова задача, Enter щоб додати" maxlength="300" autocomplete="off">
-      <button type="submit" class="btn primary">Додати</button>
+      <div class="quick-box">
+        <input id="quick-text" aria-label="Нова задача" aria-describedby="quick-hint" placeholder="Наприклад: рахунок завтра 15:00 #Документи" maxlength="300" autocomplete="off">
+        <button type="submit" class="plus" aria-label="Додати задачу"></button>
+      </div>
+      <p class="heard" id="quick-hint" aria-live="polite" hidden></p>
     </form>
 
-    <section class="focus-section">
+    <section class="focus-section" aria-labelledby="focus-title">
       <div class="head">
-        <h1>У фокусі</h1>
-        <span class="muted" id="focus-note" aria-live="polite"></span>
+        <h2 class="big" id="focus-title">У фокусі</h2>
+        <span class="count" id="focus-note"></span>
+        <button type="button" class="btn quiet" id="plan-open">План на день</button>
+      </div>
+      <div class="morning" id="morning" hidden>
+        <p id="morning-text"></p>
+        <div class="actions">
+          <button type="button" class="btn primary" id="morning-go">Обрати задачі</button>
+          <button type="button" class="btn plain" id="morning-skip">Не сьогодні</button>
+        </div>
       </div>
       <div class="focus-grid" id="focus"></div>
       <button type="button" class="late" id="late" hidden></button>
     </section>
 
-    <section class="all-section">
+    <section class="all-section" aria-label="Усі задачі">
       <div class="head only-phone">
-        <h1>Усі задачі</h1>
+        <h2 class="big">Усі задачі</h2>
         <button type="button" class="btn quiet" data-open="settings">Налаштування</button>
       </div>
       <button type="button" class="sync-line only-phone" data-open="settings" data-sync-status></button>
       <div class="projects chips only-phone" data-projects></div>
       <div class="columns">
-        <div class="col col-next">
-          <h2>Далі</h2>
-          <div class="list" id="next"></div>
+        <div class="panel">
+          <h3>Далі</h3>
+          <div id="next"></div>
         </div>
-        <div class="col col-wait">
-          <h2>Чекаю на інших</h2>
-          <div class="list" id="wait"></div>
-          <div id="done-box">
-            <h2>Зроблено сьогодні</h2>
-            <div class="list" id="done"></div>
+        <div class="stack">
+          <div class="panel">
+            <h3>Чекаю на інших</h3>
+            <div id="wait"></div>
+          </div>
+          <div class="panel" id="done-box">
+            <h3>Зроблено сьогодні</h3>
+            <div id="done"></div>
           </div>
         </div>
       </div>
@@ -68,14 +80,15 @@
   <nav class="tabs" aria-label="Розділи">
     <button type="button" data-tab="focus">Фокус</button>
     <button type="button" data-tab="all">Усі задачі</button>
-    <button type="button" data-open="task">Додати</button>
+    <button type="button" class="plus" data-open="task" aria-label="Додати задачу"></button>
   </nav>
 </div>
 
 <dialog id="task-dialog" aria-labelledby="task-title">
   <form id="task-form" method="dialog">
     <h2 id="task-title">Нова задача</h2>
-    <textarea id="f-text" aria-label="Що треба зробити" placeholder="Що треба зробити?" maxlength="300" rows="3" required></textarea>
+    <textarea id="f-text" aria-label="Що треба зробити" placeholder="Наприклад: рахунок завтра 15:00 #Документи" maxlength="300" rows="2" required></textarea>
+    <p class="heard" id="task-hint" aria-live="polite" hidden></p>
     <fieldset>
       <legend>Куди</legend>
       <div class="picks">
@@ -90,11 +103,33 @@
       <label class="field">Дата <input type="date" id="f-date"></label>
       <label class="field">Час <input type="time" id="f-time"></label>
     </div>
+    <label class="field">Повторювати
+      <select id="f-repeat">
+        <option value="">Ні</option>
+        <option value="day">Щодня</option>
+        <option value="workday">По буднях</option>
+        <option value="week">Щотижня</option>
+        <option value="month">Щомісяця</option>
+      </select>
+    </label>
     <label class="field">Нотатка <textarea id="f-note" rows="2" maxlength="2000" placeholder="Посилання, деталі, на кого чекаю"></textarea></label>
     <div class="actions">
       <button type="submit" class="btn primary grow">Зберегти</button>
-      <button type="button" class="btn quiet" data-close>Скасувати</button>
+      <button type="button" class="btn quiet" id="f-done">Готово</button>
+      <button type="button" class="btn plain" data-close>Скасувати</button>
       <button type="button" class="btn danger" id="f-delete">Видалити</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="plan-dialog" aria-labelledby="plan-title">
+  <form id="plan-form" class="sheet">
+    <div class="head"><h2 id="plan-title">План на день</h2><span class="count" id="plan-count" aria-live="polite"></span></div>
+    <p class="hint">Обери до 5 задач. Решта чекатиме в «Далі».</p>
+    <div id="plan-list"></div>
+    <div class="actions sticky">
+      <button type="submit" class="btn primary grow">Взяти у фокус</button>
+      <button type="button" class="btn plain" data-close>Скасувати</button>
     </div>
   </form>
 </dialog>

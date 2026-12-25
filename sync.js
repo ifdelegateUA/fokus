@@ -45,15 +45,15 @@ const Sync = (() => {
 
   const rows = {
     projects: {
-      out: (x) => ({ id: x.id, name: x.gone ? '' : x.name, pos: x.pos || 0, deleted: !!x.gone, changed_at: x.at }),
-      in: (r) => ({ id: r.id, name: r.name, pos: r.pos, at: r.changed_at, gone: r.deleted })
+      out: (x) => ({ id: x.id, name: x.gone ? '' : x.name, color: x.color || '', pos: x.pos || 0, deleted: !!x.gone, changed_at: x.at }),
+      in: (r) => ({ id: r.id, name: r.name, color: r.color || '', pos: r.pos, at: r.changed_at, gone: r.deleted })
     },
     tasks: {
       // Для видаленої задачі в базі лишається тільки позначка, без тексту.
       out: (x) => (x.gone
-        ? { id: x.id, body: '', place: 'next', project_id: '', due_date: null, due_time: '', note: '', done_at: 0, pos: 0, deleted: true, changed_at: x.at }
-        : { id: x.id, body: x.text, place: x.place, project_id: x.project, due_date: x.date || null, due_time: x.time, note: x.note, done_at: x.doneAt, pos: x.pos, deleted: false, changed_at: x.at }),
-      in: (r) => ({ id: r.id, text: r.body, place: r.place, project: r.project_id, date: r.due_date || '', time: r.due_time, note: r.note, doneAt: r.done_at, pos: r.pos, at: r.changed_at, gone: r.deleted })
+        ? { id: x.id, body: '', place: 'next', project_id: '', due_date: null, due_time: '', note: '', repeat: '', done_at: 0, pos: 0, deleted: true, changed_at: x.at }
+        : { id: x.id, body: x.text, place: x.place, project_id: x.project, due_date: x.date || null, due_time: x.time, note: x.note, repeat: x.repeat || '', done_at: x.doneAt, pos: x.pos, deleted: false, changed_at: x.at }),
+      in: (r) => ({ id: r.id, text: r.body, place: r.place, project: r.project_id, date: r.due_date || '', time: r.due_time, note: r.note, repeat: r.repeat || '', doneAt: r.done_at, pos: r.pos, at: r.changed_at, gone: r.deleted })
     }
   };
 
