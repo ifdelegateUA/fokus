@@ -1,6 +1,7 @@
 // Спершу мережа, щоб оновлення приходили одразу; без інтернету беремо збережену копію.
-const CACHE = 'fokus-2';
-const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'sync.js', 'manifest.webmanifest',
+// Після змін онови номер і тут, і в index.html (?v=).
+const CACHE = 'fokus-3';
+const FILES = ['./', 'index.html', 'styles.css?v=3', 'app.js?v=3', 'sync.js?v=3', 'manifest.webmanifest',
   'fonts/golos-cyrillic.woff2', 'fonts/golos-latin.woff2', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -23,7 +24,7 @@ self.addEventListener('fetch', (e) => {
       if (fresh.ok) e.waitUntil(cache.put(e.request, fresh.clone()));
       return fresh;
     } catch {
-      return (await cache.match(e.request, { ignoreSearch: true })) || Response.error();
+      return (await cache.match(e.request)) || (await cache.match(e.request, { ignoreSearch: true })) || Response.error();
     }
   })());
 });
