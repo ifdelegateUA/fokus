@@ -326,3 +326,7 @@ dialog .plan-row:has(:checked),dialog .plan-row.pick{background:var(--c)}
 .palette input{z-index:1;border:0;padding:0}
 .palette[data-color] span{background:var(--c)}
 .palette.on span::before{content:"";width:8px;height:15px;margin-top:-4px;border:solid var(--oc,#15151a);border-width:0 3px 3px 0;transform:rotate(45deg)}
+
+@keyframes fresh{from{background:var(--line)}}
+.item.fresh{border-radius:12px;animation:fresh 1.8s ease-out}
+@media (prefers-reduced-motion:reduce){.item.fresh{animation:none}}

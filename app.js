@@ -284,7 +284,7 @@
     return el;
   }
   function item(t, ...actions) {
-    return h('div', { class: 'item' + (t.place === 'done' ? ' done' : '') },
+    return h('div', { class: 'item' + (t.place === 'done' ? ' done' : ''), 'data-id': t.id },
       t.place === 'done' ? null : h('button', { class: 'check', 'aria-label': 'Готово: ' + t.text, title: 'Готово', onclick: () => finish(t.id) }),
       h('button', { class: 'open', onclick: () => openTask(t.id) }, h('span', { class: 't' }, t.text), rowMeta(t)), ...actions);
   }
@@ -529,11 +529,13 @@
     const picked = document.querySelector('[name=project]:checked');
     const project = picked ? picked.value : '';
     const values = { text: p.text, project, date, time, repeat, note: $('f-note').value.trim() };
+    const id = t ? t.id : uid();
     commit(() => {
       if (t) { Object.assign(t, values); if (t.place !== where && !(t.place === 'done' && where === 'next')) place(t, where); }
-      else data.tasks.push({ id: uid(), place: where, doneAt: 0, pos: lastPos(), ...values });
-    }, t ? '' : 'Задачу додано');
+      else data.tasks.push({ id, place: where, doneAt: 0, pos: lastPos(), ...values });
+    }, t ? '' : addedText({ ...values, date: '' }));
     $('task-dialog').close();
+    if (!t) reveal(id);
     if (t && thenFinish) finish(t.id);
   });
   // «Готово» спершу зберігає правки, а тоді завершує задачу.
@@ -545,13 +547,31 @@
     commit(() => { data.tasks = data.tasks.filter((t) => t.id !== id); }, 'Задачу видалено', true);
   });
 
+  // Показати щойно додану задачу: зняти пошук чи фільтр, що її ховає, і розгорнути її групу.
+  function reveal(id) {
+    const t = find(id);
+    if (!t || !['all', 'project'].includes(view)) return;
+    query = $('search').value = '';
+    if (view === 'all' && filter && t.project !== filter) filter = '';
+    render();
+    const row = [...document.querySelectorAll('.all-section .item')].find((x) => x.dataset.id === id);
+    if (!row) return;
+    const group = row.closest('details');
+    if (group && !group.open) { folded.set(group.dataset.group, false); group.open = true; }
+    row.scrollIntoView({ block: 'center' });
+    row.classList.add('fresh');
+  }
+  const addedText = (t) => (view === 'project' && t.project !== opened
+    ? 'Додано ' + (t.project ? 'в проєкт «' + projectName(t.project) + '»' : 'без проєкту') : 'Додано' + (t.date ? ': ' + dueText(t) : ''));
+
   $('quick').addEventListener('submit', (e) => {
     e.preventDefault();
     const typed = $('quick-text').value.trim();
-    if (!typed) return;
+    if (!typed) return openTask();
     const p = Words.parse(typed, data.projects, new Date());
-    commit(() => data.tasks.push({ id: uid(), place: 'next', note: '', doneAt: 0, pos: lastPos(), ...p, project: p.project || current() }),
-      'Додано в «Далі»' + (p.date ? ': ' + dueText(p) : ''), true);
+    const fresh = { id: uid(), place: 'next', note: '', doneAt: 0, pos: lastPos(), ...p, project: p.project || current() };
+    commit(() => data.tasks.push(fresh), addedText(fresh), true);
+    reveal(fresh.id);
     $('quick-text').value = '';
     $('quick-hint').hidden = true;
   });
