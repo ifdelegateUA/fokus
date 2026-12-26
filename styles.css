@@ -465,3 +465,38 @@ dialog #f-note{min-height:0;max-height:26vh;padding:10px 14px;line-height:1.4}
 /* Під час роботи у вікні решта сайту розмита */
 dialog::backdrop{background:rgba(8,8,12,.5)}
 body:has(dialog[open]) :is(.app>main,.top,.tabs,.toast){filter:blur(9px)}
+
+/* Спокійніші написи: менші назви, заголовки й кнопки */
+.big{font-size:calc(22px*var(--size));letter-spacing:-.01em}
+h3{font-size:calc(17px*var(--size))}
+.count{font-size:calc(15px*var(--size))}
+.nav button{font-size:calc(15px*var(--size))}
+.btn{min-height:44px;font-size:calc(14px*var(--size))}
+.morning p{font-size:calc(16px*var(--size))}
+.quick input{font-size:calc(16px*var(--size))}
+dialog h2{font-size:calc(19px*var(--size));letter-spacing:-.01em}
+dialog #f-text{font-size:calc(16px*var(--size))}
+.focus-grid{grid-auto-rows:minmax(140px,auto)}
+.card{padding:18px}
+.card.now{padding:24px;gap:16px;border-radius:28px}
+.card .t{font-size:calc(17px*var(--size));line-height:1.25;letter-spacing:0}
+.card.now .t{font-size:calc(28px*var(--size));line-height:1.15;letter-spacing:-.02em;margin:10px 0 8px}
+.card .m{font-size:calc(13px*var(--size));margin-top:5px}
+.card.now .m{font-size:calc(14px*var(--size));font-weight:400}
+.card.now .btn{height:46px;min-height:46px;padding:0 24px;font-size:calc(15px*var(--size))}
+.project-card .t{font-size:calc(18px*var(--size));letter-spacing:-.01em}
+.project-card .m,.project-card .about{font-size:calc(13px*var(--size));font-weight:400}
+.item .open .t{font-size:calc(15px*var(--size))}
+.item .open .m{font-size:calc(13px*var(--size))}
+@media (max-width:760px){
+  .focus-section .big{font-size:calc(20px*var(--size))}
+  .focus-grid{grid-auto-rows:minmax(118px,auto)}
+  .card.now{min-height:0;padding:18px;gap:16px;border-radius:26px}
+  .card.now .t{font-size:calc(23px*var(--size));margin:8px 0 6px}
+  .card.now .m{font-size:calc(13.5px*var(--size))}
+  .card.now .btn{height:44px;min-height:44px}
+  .card:not(.now){padding:14px}
+  .card:not(.now) .t{font-size:calc(15.5px*var(--size))}
+  .card:not(.now) .m{font-size:calc(12.5px*var(--size))}
+  .project-card .t{font-size:calc(17px*var(--size))}
+}
