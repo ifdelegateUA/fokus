@@ -11,10 +11,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="styles.css?v=14">
-<script src="words.js?v=14" defer></script>
-<script src="sync.js?v=14" defer></script>
-<script src="app.js?v=14" defer></script>
+<link rel="stylesheet" href="styles.css?v=15">
+<script src="words.js?v=15" defer></script>
+<script src="sync.js?v=15" defer></script>
+<script src="app.js?v=15" defer></script>
 </head>
 <body data-view="focus">
 <main class="gate" id="gate" hidden>
@@ -150,6 +150,11 @@
         <option value="month">Щомісяця</option>
       </select>
     </label>
+    <fieldset id="f-days" hidden>
+      <legend>У які дні</legend>
+      <div class="picks weekdays"><label><input type="checkbox" name="day" value="1" aria-label="Понеділок"><span aria-hidden="true">Пн</span></label><label><input type="checkbox" name="day" value="2" aria-label="Вівторок"><span aria-hidden="true">Вт</span></label><label><input type="checkbox" name="day" value="3" aria-label="Середа"><span aria-hidden="true">Ср</span></label><label><input type="checkbox" name="day" value="4" aria-label="Четвер"><span aria-hidden="true">Чт</span></label><label><input type="checkbox" name="day" value="5" aria-label="П'ятниця"><span aria-hidden="true">Пт</span></label><label><input type="checkbox" name="day" value="6" aria-label="Субота"><span aria-hidden="true">Сб</span></label><label><input type="checkbox" name="day" value="7" aria-label="Неділя"><span aria-hidden="true">Нд</span></label></div>
+      <p class="hint" id="f-first"></p>
+    </fieldset>
     <label class="field">Нотатка <textarea id="f-note" rows="2" maxlength="2000" placeholder="Посилання, деталі, на кого чекаю"></textarea></label>
     <div class="actions">
       <button type="submit" class="btn primary grow">Зберегти</button>

@@ -344,3 +344,6 @@ dialog .plan-row:has(:checked),dialog .plan-row.pick{background:var(--c)}
   .edit svg{display:block}
   .edit span{display:none}
 }
+
+.weekdays{grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.weekdays span{height:46px;border-radius:15px}

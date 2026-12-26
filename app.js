@@ -480,6 +480,8 @@
     $('f-time').value = t ? t.time : '';
     $('f-note').value = t ? t.note : '';
     $('f-repeat').value = t ? t.repeat.split(':')[0] : '';
+    setDays(t && t.repeat.startsWith('week') ? Words.daysOf(Words.anchor(t.repeat, t.date)) : []);
+    showDays();
     $('task-hint').hidden = true;
     $('f-done').hidden = !t || where === 'done';
     const blocked = isFull() && where !== 'focus';
@@ -492,6 +494,44 @@
     $('task-dialog').showModal();
     if (!t) $('f-text').focus();
   }
+
+  // Дні для «Щотижня». Дата задачі завжди припадає на один з обраних днів.
+  const dayBoxes = () => [...document.querySelectorAll('[name=day]')];
+  const pickedDays = () => dayBoxes().filter((b) => b.checked).map((b) => Number(b.value));
+  const setDays = (days) => dayBoxes().forEach((b) => { b.checked = days.includes(Number(b.value)); });
+  function showDays() {
+    const weekly = $('f-repeat').value === 'week';
+    $('f-days').hidden = !weekly;
+    if (weekly) $('f-first').textContent = 'Найближча: ' + dueText({ date: $('f-date').value || today() });
+  }
+  let guessed = false; // день запропоновано нами: перший дотик до іншого його замінить
+  let ownDate = false; // дату обрано вручну: дні шукаємо від неї, а не від сьогодні
+  $('f-repeat').addEventListener('change', () => {
+    if ($('f-repeat').value === 'week') {
+      guessed = !$('f-date').value;
+      if (guessed) $('f-date').value = today();
+      setDays([Words.iso($('f-date').value)]);
+    }
+    showDays();
+  });
+  $('f-days').addEventListener('change', (e) => {
+    if (guessed && e.target.checked) setDays([Number(e.target.value)]);
+    guessed = false;
+    if (!pickedDays().length) e.target.checked = true; // хоча б один день
+    const from = ownDate && $('f-date').value > today() ? $('f-date').value : today();
+    $('f-date').value = Words.align(Words.weekly(pickedDays()), from);
+    showDays();
+  });
+  $('f-date').addEventListener('change', () => {
+    const date = $('f-date').value;
+    ownDate = !!date;
+    guessed = false;
+    if ($('f-repeat').value !== 'week') return;
+    const days = pickedDays();
+    if (date && days.length === 1) setDays([Words.iso(date)]);
+    else if (date) $('f-date').value = Words.align(Words.weekly(days), date);
+    showDays();
+  });
 
   // Що розпізнано в рядку. Показуємо до збереження, щоб не було несподіванок.
   function heard(el, text) {
@@ -524,8 +564,10 @@
     const where = document.querySelector('[name=place]:checked').value;
     const time = $('f-time').value || p.time;
     const pick = $('f-repeat').value || p.repeat.split(':')[0];
-    const date = $('f-date').value || p.date || (time || pick ? today() : '');
-    const repeat = t && t.date === date && t.repeat.split(':')[0] === pick ? t.repeat : Words.anchor(pick, date);
+    const date = $('f-date').value || p.date || ($('f-repeat').value === 'week' ? Words.align(Words.weekly(pickedDays()), today()) : time || pick ? today() : '');
+    const repeat = $('f-repeat').value === 'week' ? Words.weekly(pickedDays())
+      : pick === 'week' ? p.repeat
+        : t && t.date === date && t.repeat.split(':')[0] === pick ? t.repeat : Words.anchor(pick, date);
     const picked = document.querySelector('[name=project]:checked');
     const project = picked ? picked.value : '';
     const values = { text: p.text, project, date, time, repeat, note: $('f-note').value.trim() };

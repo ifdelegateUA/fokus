@@ -47,10 +47,16 @@ const Words = (() => {
     }
 
     // Повторення
-    EVERY.some((w, i) => take(re(w), () => { out.repeat = 'week'; out.date = at(now).getDay() === i ? now : nextDay(now, i); }))
-      || take(re('(?:щобудня|по буднях)'), () => { out.repeat = 'workday'; })
+    // «щопонеділка і щочетверга», «щотижня пн, чт»
+    const days = new Set();
+    const also = '(?:(?:і|й|та)\\s+)?';
+    EVERY.forEach((w, i) => take(re(also + w), () => { days.add(i || 7); }));
+    if (!days.size && take(re('щотижня'), () => { out.repeat = 'week'; })) {
+      DAYS.forEach((names, i) => take(re(also + PREP + '(?:' + names.join('|') + ')'), () => { days.add(i || 7); }));
+    }
+    if (days.size) { out.repeat = weekly([...days]); out.date = align(out.repeat, now); }
+    if (!out.repeat) take(re('(?:щобудня|по буднях)'), () => { out.repeat = 'workday'; })
       || take(re('щодня'), () => { out.repeat = 'day'; })
-      || take(re('щотижня'), () => { out.repeat = 'week'; })
       || take(re('щомісяця'), () => { out.repeat = 'month'; });
 
     // Дата
@@ -77,6 +83,7 @@ const Words = (() => {
     if (out.repeat && !out.date) out.date = now;
     if (out.repeat === 'workday') out.date = workday(out.date);
     out.repeat = anchor(out.repeat, out.date);
+    if (out.repeat) out.date = align(out.repeat, out.date);
 
     const text = s.replace(/\s+/g, ' ').replace(/\s+([,.;!?])/g, '$1').replace(/^[\s,;]+|[\s,;]+$/g, '');
     if (!text) return { text: raw.trim(), date: '', time: '', project: '', repeat: '' };
@@ -90,7 +97,18 @@ const Words = (() => {
     return d;
   }
   // Для «щомісяця» пам'ятаємо число, щоб після 28 лютого знову було 31 березня.
-  const anchor = (repeat, date) => (repeat.startsWith('month') ? 'month:' + at(date).getDate() : repeat);
+  // «Щотижня» без днів означає день тижня самої дати.
+  const anchor = (repeat, date) => (repeat.startsWith('month') ? 'month:' + at(date).getDate() : repeat === 'week' ? 'week:' + iso(date) : repeat);
+  const iso = (date) => at(date).getDay() || 7; // 1 = понеділок, 7 = неділя
+  const weekly = (days) => 'week:' + [...new Set(days)].sort().join(',');
+  const daysOf = (repeat) => (repeat.startsWith('week:') ? repeat.slice(5).split(',').map(Number) : []);
+  // Найближчий день із обраних, починаючи з date.
+  function align(repeat, date) {
+    const days = daysOf(repeat);
+    let d = date;
+    while (days.length && !days.includes(iso(d))) d = add(d, 1);
+    return d;
+  }
 
   // Наступна дата після сьогоднішньої, якщо задачу закрито із запізненням.
   function next(repeat, date, now) {
@@ -99,7 +117,7 @@ const Words = (() => {
     for (let i = 1; i < 5000; i++) {
       if (kind === 'day') d = add(d, 1);
       else if (kind === 'workday') d = workday(add(d, 1));
-      else if (kind === 'week') d = add(d, 7);
+      else if (kind === 'week') d = day ? align(repeat, add(d, 1)) : add(d, 7);
       else {
         const base = at(date);
         const last = new Date(base.getFullYear(), base.getMonth() + i + 1, 0, 12);
@@ -111,8 +129,14 @@ const Words = (() => {
     return add(now, 1);
   }
   const NAMES = { day: 'щодня', workday: 'по буднях', week: 'щотижня', month: 'щомісяця' };
-  const repeatName = (r) => NAMES[r.split(':')[0]] || '';
-  const isRepeat = (r) => typeof r === 'string' && /^(day|workday|week|month:([1-9]|[12]\d|3[01]))$/.test(r);
-  return { parse, next, anchor, repeatName, isRepeat, ymd };
+  const SHORT = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'нд'];
+  function repeatName(r) {
+    const days = daysOf(r);
+    if (days.length === 7) return NAMES.day;
+    if (days.length === 1) return EVERY[days[0] % 7];
+    return (NAMES[r.split(':')[0]] || '') + (days.length ? ': ' + days.map((n) => SHORT[n - 1]).join(', ') : '');
+  }
+  const isRepeat = (r) => typeof r === 'string' && /^(day|workday|week(:[1-7](,[1-7]){0,6})?|month:([1-9]|[12]\d|3[01]))$/.test(r);
+  return { parse, next, anchor, align, iso, weekly, daysOf, repeatName, isRepeat, ymd };
 })();
 if (typeof module !== 'undefined') module.exports = Words;
