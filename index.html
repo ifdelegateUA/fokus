@@ -11,10 +11,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="styles.css?v=16">
-<script src="words.js?v=16" defer></script>
-<script src="sync.js?v=16" defer></script>
-<script src="app.js?v=16" defer></script>
+<link rel="stylesheet" href="styles.css?v=17">
+<script src="words.js?v=17" defer></script>
+<script src="sync.js?v=17" defer></script>
+<script src="app.js?v=17" defer></script>
 </head>
 <body data-view="focus">
 <main class="gate" id="gate" hidden>
@@ -54,10 +54,10 @@
         <button type="button" class="btn quiet" id="plan-open">План на день</button>
       </div>
       <div class="morning" id="morning" hidden>
-        <p id="morning-text"></p>
+        <p><span class="long" id="morning-text"></span><span class="brief">Що сьогодні головне?</span></p>
         <div class="actions">
-          <button type="button" class="btn primary" id="morning-go">Обрати задачі</button>
-          <button type="button" class="btn plain" id="morning-skip">Не сьогодні</button>
+          <button type="button" class="btn primary" id="morning-go" aria-label="Обрати задачі">Обрати<span class="long">&nbsp;задачі</span></button>
+          <button type="button" class="btn plain" id="morning-skip" aria-label="Не сьогодні" title="Не сьогодні"><span class="long">Не сьогодні</span></button>
         </div>
       </div>
       <div class="focus-grid" id="focus"></div>

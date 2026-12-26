@@ -353,7 +353,7 @@ dialog .plan-row:has(:checked),dialog .plan-row.pick{background:var(--c)}
 @media (max-width:760px){
   body[data-view=all] .head.for-all{display:none!important}
   .all-section{gap:8px}
-  body:is([data-view=all],[data-view=project]) .app{padding-top:calc(8px + env(safe-area-inset-top))}
+  body .app{padding-top:calc(8px + env(safe-area-inset-top))}
   .chips button{min-height:38px;padding:0 13px;font-size:calc(14.5px*var(--size))}
   .search-row{display:flex;align-items:center;gap:4px}
   .search{flex:1;min-width:0;height:42px;border:0;background:var(--panel);padding:0 18px}
@@ -384,4 +384,24 @@ dialog .plan-row:has(:checked),dialog .plan-row.pick{background:var(--c)}
   .item:not(.done) .act:nth-last-child(2){margin-left:10px}
   .item .act svg{display:none}
   .item .act span{display:block}
+}
+
+/* Верх «Фокуса» на телефоні: питання дня в один рядок. Воно робить те саме, що «План на день», тож кнопка чекає, доки його закриють. */
+.brief{display:none}
+@media (max-width:760px){
+  .long{display:none}
+  .brief{display:inline}
+  .focus-section{gap:8px}
+  .focus-section .head{min-height:40px}
+  .focus-section .big{font-size:calc(22px*var(--size))}
+  .focus-section .count{font-size:calc(15px*var(--size))}
+  #plan-open{min-height:40px;padding:0 16px;font-size:calc(14px*var(--size))}
+  .focus-section:has(#morning:not([hidden])) #plan-open{display:none}
+  .morning{flex-wrap:nowrap;gap:4px;padding:4px 4px 4px 16px;border-radius:24px}
+  .morning p{flex:1;min-width:0;font-size:calc(15px*var(--size));line-height:1.25}
+  .morning .actions{flex:none;flex-wrap:nowrap;gap:0}
+  .morning .btn{min-height:40px;padding:0 16px;font-size:calc(14px*var(--size))}
+  #morning-skip{width:40px;padding:0;display:grid;place-items:center}
+  #morning-skip::before,#morning-skip::after{content:"";grid-area:1/1;width:16px;height:2px;border-radius:1px;background:currentColor;transform:rotate(45deg)}
+  #morning-skip::after{transform:rotate(-45deg)}
 }
