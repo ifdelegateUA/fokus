@@ -289,3 +289,31 @@ body[data-view=projects] .quick{display:none}
   .project-card{min-height:140px;padding:20px}
 }
 .btn.only-phone{align-items:center;justify-content:center}
+
+/* Вікна без рамок: лише заливка */
+:root{--sheet:#fff;--fill:#f1f1f4;--fill-on:#e6e6eb}
+@media (prefers-color-scheme:dark){:root{--sheet:#1b1b20;--fill:#292930;--fill-on:#35353e}}
+dialog{background:var(--sheet);box-shadow:none}
+dialog::backdrop{background:rgba(8,8,12,.66)}
+dialog .sticky{background:var(--sheet)}
+dialog .field :is(input,select,textarea),dialog #f-text{border:0!important;background-color:var(--fill)!important;outline:0;border-radius:16px}
+dialog .field :is(input,select,textarea):focus,dialog #f-text:focus{background-color:var(--fill-on)!important}
+dialog textarea{resize:none;field-sizing:content}
+#p-about{min-height:5.6em}
+#f-note{min-height:3.6em}
+dialog .quiet{background:var(--fill);box-shadow:none}
+dialog .picks span{border:0;background:var(--fill)}
+dialog .picks input:checked+span{background:var(--ink)}
+dialog .picks input:disabled+span{background:transparent}
+.choose span{border:0;background:var(--fill);color:var(--ink);gap:9px}
+.choose span::before{content:"";flex:none;width:11px;height:11px;border-radius:6px;background:var(--c)}
+.choose input:checked+span{background:var(--c);color:#15151a;box-shadow:none}
+.choose input:checked+span::before{background:#15151a}
+.add{border:0;color:var(--muted)}
+.swatches span{border:0;display:grid;place-items:center}
+.swatches input:checked+span{box-shadow:none}
+.swatches input:checked+span::before{content:"";width:8px;height:15px;margin-top:-4px;border:solid #15151a;border-width:0 3px 3px 0;transform:rotate(45deg)}
+dialog .plan-row{background:var(--fill)}
+dialog .plan-row:has(:checked),dialog .plan-row.pick{background:var(--c)}
+.toast{border:0}
+.add::before{content:"+";margin-right:8px;font-size:1.3em;line-height:1}
