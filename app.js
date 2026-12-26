@@ -13,11 +13,21 @@
 
   // ---------- Дані ----------
   // at: коли змінено; dirty: зміну ще не надіслано; pos: порядок; gone: видалене, про що мають дізнатися інші пристрої.
-  const KINDS = ['tasks', 'projects'];
-  const blank = () => ({ projects: [], tasks: [], gone: [], user: '', marks: {} });
+  const KINDS = ['tasks', 'projects', 'links'];
+  const blank = () => ({ projects: [], tasks: [], links: [], gone: [], user: '', marks: {} });
   const num = (v, other) => (v !== null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : other);
   const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(new Date(v + 'T00:00'));
   const isTime = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+
+  // Адреса посилання: https:// можна не писати. Приймаємо лише http і https.
+  function toUrl(text) {
+    const typed = typeof text === 'string' ? text.trim() : '';
+    if (!typed || /\s/.test(typed)) return '';
+    try {
+      const url = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(typed) ? typed : 'https://' + typed);
+      return /^https?:$/.test(url.protocol) && url.hostname.includes('.') && !url.username && url.href.length <= 2000 ? url.href : '';
+    } catch { return ''; }
+  }
 
   // Приводить будь-які збережені чи імпортовані дані до відомого вигляду.
   function clean(raw) {
@@ -48,12 +58,16 @@
         };
       });
     tasks.filter((t) => t.place === 'focus').sort((a, b) => a.pos - b.pos).slice(FOCUS_LIMIT).forEach((t) => { t.place = 'next'; });
+    const links = (Array.isArray(raw.links) ? raw.links : [])
+      .map((l) => ({ l, url: l && toUrl(l.url) }))
+      .filter(({ l, url }) => url && typeof l.name === 'string' && l.name.trim())
+      .map(({ l, url }, i) => ({ id: id(l.id), name: l.name.trim().slice(0, 60), url, color: COLORS.includes(l.color) || isCustom(l.color) ? l.color : COLORS[0], pos: num(l.pos, i), at: num(l.at, 0), dirty: !!l.dirty }));
     const gone = (Array.isArray(raw.gone) ? raw.gone : [])
       .filter((g) => g && typeof g.id === 'string' && !ids.has(g.id) && KINDS.includes(g.kind))
       .map((g) => ({ kind: g.kind, id: g.id, at: num(g.at, 0), dirty: !!g.dirty }));
     const marks = {};
     KINDS.forEach((k) => { const m = raw.marks && raw.marks[k]; if (typeof m === 'string' && !isNaN(Date.parse(m))) marks[k] = m; });
-    return { projects, tasks, gone, user: typeof raw.user === 'string' ? raw.user : '', marks };
+    return { projects, tasks, links, gone, user: typeof raw.user === 'string' ? raw.user : '', marks };
   }
 
   function load() {
@@ -259,6 +273,7 @@
   const ICONS = {
     done: 'M4 10.5l4 4 8-9',
     focus: 'M10 2.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15M10 7a3 3 0 1 0 0 6a3 3 0 1 0 0-6',
+    edit: 'M4 16l.8-3.4L13.2 4.2a1.6 1.6 0 0 1 2.3 0l.3.3a1.6 1.6 0 0 1 0 2.3L7.4 15.2z',
     move: 'M3.5 5h13v11.5h-13zM3.5 8.5h13M7 2.8v3.4M13 2.8v3.4',
     back: 'M8 4.5L3.5 9L8 13.5M3.5 9h8a5 5 0 0 1 5 5v2'
   };
@@ -383,6 +398,7 @@
     $('more').hidden = !waiting;
     $('more').textContent = 'У черзі ще задач: ' + waiting;
     renderProjects(open);
+    renderLinks();
 
     const plan = candidates();
     let seenDay = '';
@@ -446,12 +462,13 @@
     try { hash = decodeURIComponent(location.hash.slice(1)); } catch { /* хибна адреса */ }
     const id = hash.startsWith('project-') ? hash.slice(8) : '';
     const was = view + opened;
-    view = id ? 'project' : ['projects', 'all'].includes(hash) ? hash : 'focus';
+    view = id ? 'project' : ['projects', 'all', 'tools'].includes(hash) ? hash : 'focus';
     opened = id;
     const moved = view + opened !== was;
     if (moved) { query = $('search').value = ''; $('project-about').setAttribute('aria-expanded', 'false'); }
     document.body.dataset.view = view;
     const tab = view === 'project' ? 'projects' : view;
+    document.querySelector('.tabs .plus').setAttribute('aria-label', view === 'tools' ? 'Додати посилання' : 'Додати задачу');
     document.querySelectorAll('.nav [data-tab], .tabs [data-tab]').forEach((b) => {
       if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
@@ -539,8 +556,8 @@
     const zoomed = seenPart.scale > 1.01;
     const top = zoomed ? 0 : Math.max(0, Math.round(seenPart.offsetTop));
     const keys = zoomed ? 0 : Math.max(0, Math.round(innerHeight - seenPart.height - seenPart.offsetTop));
-    $('task-dialog').style.setProperty('--vt', top + 'px');
-    $('task-dialog').style.setProperty('--kb', keys + 'px');
+    document.documentElement.style.setProperty('--vt', top + 'px');
+    document.documentElement.style.setProperty('--kb', keys + 'px');
   }
   if (seenPart) ['resize', 'scroll'].forEach((x) => seenPart.addEventListener(x, fitWindow));
 
@@ -717,8 +734,9 @@
   $('f-projects').addEventListener('change', () => { touched = true; });
 
   // Готові кольори й палітра для свого.
-  function drawColors(color) {
+  function drawColors(color, where = 'p-colors') {
     chosen = color;
+    ['p-colors', 'l-colors'].forEach((x) => $(x).replaceChildren());
     const any = h('input', { type: 'color', id: 'p-palette', 'aria-label': 'Свій колір з палітри' });
     const box = h('label', { class: 'palette', title: 'Свій колір з палітри' }, any, h('span', { 'aria-hidden': 'true' }));
     const own = (value) => { any.value = value; paint(box, value); box.classList.add('on'); };
@@ -730,7 +748,7 @@
     any.addEventListener('input', pick);
     any.addEventListener('change', pick);
     if (isCustom(color)) own(color); else any.value = '#7c5cff';
-    $('p-colors').replaceChildren(...COLORS.map((c) => {
+    $(where).replaceChildren(...COLORS.map((c) => {
       const input = h('input', { type: 'radio', name: 'color', value: c, 'aria-label': COLOR_NAMES[c] });
       input.checked = c === color;
       input.addEventListener('change', () => { chosen = c; box.classList.remove('on'); });
@@ -783,9 +801,63 @@
     go('projects');
   });
 
+  // ---------- Tools: корисні посилання ----------
+  // Застосунок з екрана iPhone відкриває чужі сайти у власному віконці. Адреса x-safari-https://
+  // передає їх у Safari; способу назвати саме «браузер за замовчуванням» iPhone сайтам не дає.
+  const onIphoneScreen = () => navigator.standalone === true && navigator.maxTouchPoints > 1;
+  function openLink(e, url) {
+    if (!onIphoneScreen()) return; // звичайне посилання: нова вкладка браузера
+    e.preventDefault();
+    location.assign('x-safari-' + url);
+  }
+  const siteOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
+  function renderLinks() {
+    const list = [...data.links].sort((a, b) => a.pos - b.pos);
+    $('link-grid').replaceChildren(...(list.length ? list.map((l) => h('div', { class: 'link-card', 'data-color': l.color },
+      h('a', { class: 'project-card', href: l.url, target: '_blank', rel: 'noopener noreferrer', onclick: (e) => openLink(e, l.url) },
+        h('span', { class: 't' }, l.name), h('span', { class: 'm' }, siteOf(l.url))),
+      h('button', { class: 'link-edit', 'aria-label': 'Редагувати: ' + l.name, title: 'Редагувати', onclick: () => openLinkForm(l.id) }, icon('edit'))))
+      : [h('div', { class: 'slot wide' }, 'Посилань ще немає. Додай перше: назва, адреса і колір.')]));
+  }
+  let link = '';
+  function openLinkForm(id) {
+    const l = id ? data.links.find((x) => x.id === id) : null;
+    link = l ? l.id : '';
+    $('link-title').textContent = l ? 'Посилання' : 'Нове посилання';
+    $('l-name').value = l ? l.name : '';
+    $('l-url').value = l ? l.url : '';
+    $('l-error').hidden = true;
+    const used = data.links.map((x) => x.color);
+    const times = (c) => used.filter((x) => x === c).length;
+    drawColors(l ? l.color : COLORS.reduce((best, c) => (times(c) < times(best) ? c : best)), 'l-colors');
+    $('l-delete').hidden = !l;
+    $('link-dialog').showModal();
+    if (!l) $('l-name').focus();
+  }
+  $('l-url').addEventListener('input', () => { $('l-error').hidden = true; });
+  $('link-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = $('l-name').value.trim();
+    if (!name) { $('l-name').value = ''; $('l-name').focus(); return; }
+    const url = toUrl($('l-url').value);
+    if (!url) { $('l-error').hidden = false; $('l-url').focus(); return; }
+    const values = { name, url, color: chosen };
+    const l = data.links.find((x) => x.id === link);
+    commit(() => {
+      if (l) Object.assign(l, values);
+      else data.links.push({ id: uid(), ...values, pos: Math.max(0, ...data.links.map((x) => x.pos)) + 1 });
+    }, l ? '' : 'Посилання додано');
+    $('link-dialog').close();
+  });
+  $('l-delete').addEventListener('click', () => {
+    const id = link;
+    $('link-dialog').close();
+    commit(() => { data.links = data.links.filter((x) => x.id !== id); }, 'Посилання видалено', true);
+  });
+
   $('export').addEventListener('click', async () => {
     const name = 'fokus-' + today() + '.json';
-    const file = new File([JSON.stringify({ projects: data.projects, tasks: data.tasks }, null, 2)], name, { type: 'application/json' });
+    const file = new File([JSON.stringify({ projects: data.projects, tasks: data.tasks, links: data.links }, null, 2)], name, { type: 'application/json' });
     // На iPhone зручніше через «Поділитися», на комп'ютері через завантаження.
     if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file] }); return; }
@@ -802,11 +874,12 @@
     const file = e.target.files[0];
     if (!file) return;
     let next = null;
-    try { next = clean(JSON.parse(await file.text())); } catch { /* повідомлення нижче */ }
+    let hasLinks = false; // у старих копіях посилань немає: тоді лишаємо теперішні
+    try { const raw = JSON.parse(await file.text()); next = clean(raw); hasLinks = Array.isArray(raw.links); } catch { /* повідомлення нижче */ }
     e.target.value = '';
     $('settings-dialog').close();
     if (!next) return toast('Це не схоже на копію «Just do iT». Нічого не змінено.');
-    commit(() => { data.tasks = next.tasks; data.projects = next.projects; }, 'Відновлено з копії. Задач: ' + next.tasks.length, true);
+    commit(() => { data.tasks = next.tasks; data.projects = next.projects; if (hasLinks) data.links = next.links; }, 'Відновлено з копії. Задач: ' + next.tasks.length, true);
   });
 
   // ---------- Синхронізація ----------
@@ -917,7 +990,8 @@
   // ---------- Навігація ----------
   document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
   document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => {
-    if (b.dataset.open === 'task') openTask();
+    if (b.dataset.open === 'link' || (b.dataset.open === 'task' && view === 'tools')) openLinkForm();
+    else if (b.dataset.open === 'task') openTask();
     else if (b.dataset.open === 'project') openProject();
     else $('settings-dialog').showModal();
   }));

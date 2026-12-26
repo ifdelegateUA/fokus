@@ -453,7 +453,7 @@ dialog #f-note{min-height:0;max-height:26vh;padding:10px 14px;line-height:1.4}
 #task-form .actions .btn{min-height:46px;padding:0 16px}
 @media (max-width:760px){
   /* По центру видимої частини екрана: --kb це висота клавіатури, --vt зсув, їх задає скрипт. */
-  #task-dialog{--t:max(var(--vt,0px),env(safe-area-inset-top));--b:max(var(--kb,0px),env(safe-area-inset-bottom));inset:var(--t) 0 var(--b);margin:auto;border-radius:26px;max-height:calc(100% - var(--t) - var(--b) - 16px)}
+  :is(#task-dialog,#link-dialog){--t:max(var(--vt,0px),env(safe-area-inset-top));--b:max(var(--kb,0px),env(safe-area-inset-bottom));inset:var(--t) 0 var(--b);margin:auto;border-radius:26px;max-height:calc(100% - var(--t) - var(--b) - 16px)}
   .when .field{position:relative;height:44px;gap:0}
   .when .cap{position:absolute;opacity:0;pointer-events:none}
   #task-form .when :is(input,select){position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
@@ -499,4 +499,18 @@ dialog #f-text{font-size:calc(16px*var(--size))}
   .card:not(.now) .t{font-size:calc(15.5px*var(--size))}
   .card:not(.now) .m{font-size:calc(12.5px*var(--size))}
   .project-card .t{font-size:calc(17px*var(--size))}
+}
+
+/* Tools: плитки посилань, як у проєктів, з олівцем праворуч */
+.tools-section{display:none;flex-direction:column;gap:14px}
+body[data-view=tools] .tools-section{display:flex}
+body[data-view=tools] .quick{display:none}
+.link-card{position:relative;min-width:0;display:grid}
+.link-card .project-card{padding-right:60px;text-decoration:none}
+.link-card .m{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.link-edit{position:absolute;right:8px;top:50%;margin-top:-22px;width:44px;height:44px;border:0;border-radius:22px;background:transparent;color:var(--oc,#15151a);display:grid;place-items:center;padding:0}
+.link-edit svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+@media (max-width:760px){
+  .tabs{grid-template-columns:1.1fr 1fr 1.15fr .75fr 46px}
+  .tabs button{font-size:min(calc(14px*var(--size)),3.6vw)}
 }
