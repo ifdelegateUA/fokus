@@ -5,6 +5,7 @@
   const KEY = 'fokus.v1';
   const PLACES = ['focus', 'next', 'wait', 'done'];
   const COLORS = ['sky', 'pink', 'lime', 'orange', 'violet', 'mint', 'yellow'];
+  const COLOR_NAMES = { sky: 'Блакитний', pink: 'Рожевий', lime: 'Салатовий', orange: 'Помаранчевий', violet: 'Бузковий', mint: 'М\'ятний', yellow: 'Жовтий' };
   const PLAN_KEY = 'fokus.plan';
   const $ = (id) => document.getElementById(id);
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -28,7 +29,7 @@
     };
     const projects = raw.projects
       .filter((p) => p && typeof p.name === 'string' && p.name.trim())
-      .map((p, i) => ({ id: id(p.id), name: p.name.trim().slice(0, 60), color: COLORS.includes(p.color) ? p.color : '', pos: num(p.pos, i), at: num(p.at, 0), dirty: !!p.dirty }));
+      .map((p, i) => ({ id: id(p.id), name: p.name.trim().slice(0, 60), color: COLORS.includes(p.color) ? p.color : '', about: typeof p.about === 'string' ? p.about.slice(0, 1000) : '', pos: num(p.pos, i), at: num(p.at, 0), dirty: !!p.dirty }));
     const known = new Set(projects.map((p) => p.id));
     const tasks = raw.tasks
       .filter((t) => t && typeof t.text === 'string' && t.text.trim())
@@ -61,7 +62,10 @@
   }
 
   let data = load();
-  let filter = '';
+  let filter = ''; // проєкт, обраний на вкладці «Усі задачі»
+  let view = 'focus';
+  let opened = ''; // проєкт, чию сторінку відкрито
+  const current = () => (view === 'project' ? opened : view === 'all' ? filter : '');
   let query = '';
   const folded = new Map();
   let editing = null;
@@ -258,10 +262,17 @@
   const act = (name, label, onclick, t) => h('button', { class: 'btn quiet act', 'aria-label': label + ': ' + t.text, title: label, onclick }, icon(name), h('span', null, label));
   const moveBtn = (t) => act('move', 'Перенести', () => openMove(t.id), t);
 
+  // У спільному списку кожна задача підписана кольоровою назвою проєкту.
+  function rowMeta(t) {
+    const el = meta(t, false);
+    const name = view === 'project' ? '' : projectName(t.project);
+    if (name) el.prepend(h('span', { class: 'tag', 'data-color': colorOf(t.project) }, name));
+    return el;
+  }
   function item(t, ...actions) {
     return h('div', { class: 'item' + (t.place === 'done' ? ' done' : '') },
       t.place === 'done' ? null : h('button', { class: 'check', 'aria-label': 'Готово: ' + t.text, title: 'Готово', onclick: () => finish(t.id) }),
-      h('span', { class: 'dot', 'data-color': colorOf(t.project), 'aria-hidden': 'true' }), opener(t), ...actions);
+      h('button', { class: 'open', onclick: () => openTask(t.id) }, h('span', { class: 't' }, t.text), rowMeta(t)), ...actions);
   }
   const fill = (el, nodes, empty) => el.replaceChildren(...(nodes.length ? nodes : [h('p', { class: 'empty' }, empty)]));
 
@@ -269,7 +280,8 @@
     if (filter && !data.projects.some((p) => p.id === filter)) filter = '';
     const focus = inPlace('focus');
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    const seen = (t) => (!filter || t.project === filter)
+    const only = current();
+    const seen = (t) => (!only || t.project === only)
       && (!words.length || words.every((w) => (t.text + ' ' + t.note + ' ' + projectName(t.project)).toLowerCase().includes(w)));
     const doneToday = inPlace('done').filter((t) => ymd(new Date(t.doneAt)) === today()).sort((a, b) => b.doneAt - a.doneAt);
     const open = data.tasks.filter((t) => t.place !== 'done');
@@ -296,14 +308,14 @@
         filter = '';
         query = $('search').value = '';
         folded.delete('late');
-        render();
-        setView('all');
+        go('all');
         $('next').scrollIntoView({ block: 'center' });
       };
     }
 
     // «Далі» за групами. Далекі групи довгого списку згорнуто, доки їх не відкрито.
-    const narrowed = !!filter || words.length > 0;
+    const inProject = view === 'project';
+    const narrowed = !!only || words.length > 0;
     const now = new Date();
     const sunday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ((7 - now.getDay()) % 7), 12);
     const groupOf = (t) => (!t.date ? 'none' : isLate(t) ? 'late' : t.date === today() ? 'today' : t.date <= ymd(sunday) ? 'week' : 'later');
@@ -314,18 +326,19 @@
       ...[['late', 'Прострочено'], ['today', 'Сьогодні'], ['week', 'Цей тиждень'], ['later', 'Пізніше'], ['none', 'Без терміну']]
         .map(([key, name]) => [key, name, queue.filter((t) => groupOf(t) === key).map(toRow)])
     ].filter(([, , rows]) => rows.length).map(([key, name, rows]) => {
-      const far = key === 'focus' || (queue.length > 8 && (key === 'later' || key === 'none'));
-      const box = h('details', { class: 'group' + (key === 'focus' && !narrowed ? ' phone-group' : ''), 'data-group': key },
+      const far = queue.length > 8 && (key === 'later' || key === 'none');
+      const box = h('details', { class: 'group', 'data-group': key },
         h('summary', null, name, h('span', null, String(rows.length))), ...rows);
       box.open = narrowed || !(folded.has(key) ? folded.get(key) : far);
       box.querySelector('summary').addEventListener('click', () => { if (!narrowed) folded.set(key, box.open); });
       return box;
     });
-    $('next').replaceChildren(...groups, ...(queue.length ? [] : [h('p', { class: 'empty' }, narrowed ? 'Нічого не знайдено.' : 'Черга порожня.')]));
-    fill($('wait'), inPlace('wait').filter(seen).sort(byDue).map((t) => item(t, moveBtn(t), act('back', 'Є відповідь', () => reopen(t.id), t))), narrowed ? 'Нічого не знайдено.' : 'Ні на кого не чекаєш.');
+    const nothing = words.length ? 'Нічого не знайдено.' : '';
+    $('next').replaceChildren(...groups, ...(queue.length ? [] : [h('p', { class: 'empty' }, nothing || 'Черга порожня.')]));
+    fill($('wait'), inPlace('wait').filter(seen).sort(byDue).map((t) => item(t, moveBtn(t), act('back', 'Є відповідь', () => reopen(t.id), t))), nothing || 'Ні на кого не чекаєш.');
     // Пошук бачить і давно зроблене.
-    const done = (words.length ? inPlace('done').sort((x, y) => y.doneAt - x.doneAt).slice(0, 200) : doneToday).filter(seen);
-    $('done-title').textContent = words.length ? 'Зроблено' : 'Зроблено сьогодні';
+    const done = (words.length || inProject ? inPlace('done').sort((x, y) => y.doneAt - x.doneAt) : doneToday).filter(seen).slice(0, 100);
+    $('done-title').textContent = words.length || inProject ? 'Зроблено' : 'Зроблено сьогодні';
     $('done-box').hidden = !done.length;
     fill($('done'), done.map((t) => item(t, act('back', 'Повернути', () => undone(t.id), t))), '');
 
@@ -337,6 +350,11 @@
       }, h('span', null, p.name), h('span', null, String(open.filter((t) => !p.id || t.project === p.id).length)))));
       box.scrollLeft = scroll;
     });
+
+    const waiting = inPlace('next').length;
+    $('more').hidden = !waiting;
+    $('more').textContent = 'У черзі ще задач: ' + waiting;
+    renderProjects(open);
 
     const plan = candidates();
     let seenDay = '';
@@ -389,13 +407,30 @@
   $('morning-go').addEventListener('click', openPlan);
   $('morning-skip').addEventListener('click', () => { planned(); render(); });
 
-  function setView(view) {
-    document.body.dataset.view = view;
-    document.querySelectorAll('[data-tab]').forEach((b) => {
-      if (b.dataset.tab === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
-    });
-    window.scrollTo(0, 0);
+  // Вкладка живе в адресі (#projects, #project-…, #all), тож працює кнопка «Назад».
+  function go(name, id) {
+    const hash = name === 'focus' ? '' : '#' + name + (id ? '-' + encodeURIComponent(id) : '');
+    if (hash !== location.hash) history.pushState(null, '', hash || location.pathname);
+    route();
   }
+  function route() {
+    let hash = '';
+    try { hash = decodeURIComponent(location.hash.slice(1)); } catch { /* хибна адреса */ }
+    const id = hash.startsWith('project-') ? hash.slice(8) : '';
+    const was = view + opened;
+    view = id ? 'project' : ['projects', 'all'].includes(hash) ? hash : 'focus';
+    opened = id;
+    const moved = view + opened !== was;
+    if (moved) query = $('search').value = '';
+    document.body.dataset.view = view;
+    const tab = view === 'project' ? 'projects' : view;
+    document.querySelectorAll('.nav [data-tab], .tabs [data-tab]').forEach((b) => {
+      if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    render();
+    if (moved) window.scrollTo(0, 0);
+  }
+  addEventListener('popstate', route);
 
   function toast(text, undo) {
     clearTimeout(toastTimer);
@@ -413,7 +448,6 @@
         data[kind] = data[kind].filter((x) => x.id !== id);
         if (old) data[kind].push(clone(old));
       }));
-      renderProjects();
     }
     $('toast').hidden = true;
   });
@@ -426,8 +460,8 @@
     const where = t ? t.place : 'next';
     $('task-title').textContent = t ? (t.repeat ? 'Повторювана задача' : 'Задача') : 'Нова задача';
     $('f-text').value = t ? t.text : '';
-    $('f-project').replaceChildren(h('option', { value: '' }, 'Без проєкту'), ...sortedProjects().map((p) => h('option', { value: p.id }, p.name)));
-    $('f-project').value = t ? t.project : filter;
+    touched = false;
+    chooseProject(t ? t.project : current());
     $('f-date').value = t ? t.date : '';
     $('f-time').value = t ? t.time : '';
     $('f-note').value = t ? t.note : '';
@@ -454,7 +488,11 @@
     return p;
   }
   $('quick-text').addEventListener('input', () => heard($('quick-hint'), $('quick-text').value));
-  $('f-text').addEventListener('input', () => { if (!editing) heard($('task-hint'), $('f-text').value); });
+  $('f-text').addEventListener('input', () => {
+    if (editing) return;
+    const p = heard($('task-hint'), $('f-text').value);
+    if (!touched) chooseProject(p.project || current());
+  });
 
   // Enter зберігає, Shift+Enter починає новий рядок.
   $('f-text').addEventListener('keydown', (e) => {
@@ -474,7 +512,8 @@
     const pick = $('f-repeat').value || p.repeat.split(':')[0];
     const date = $('f-date').value || p.date || (time || pick ? today() : '');
     const repeat = t && t.date === date && t.repeat.split(':')[0] === pick ? t.repeat : Words.anchor(pick, date);
-    const project = p.project && $('f-project').value === filter ? p.project : $('f-project').value;
+    const picked = document.querySelector('[name=project]:checked');
+    const project = picked ? picked.value : '';
     const values = { text: p.text, project, date, time, repeat, note: $('f-note').value.trim() };
     commit(() => {
       if (t) { Object.assign(t, values); if (t.place !== where && !(t.place === 'done' && where === 'next')) place(t, where); }
@@ -497,49 +536,95 @@
     const typed = $('quick-text').value.trim();
     if (!typed) return;
     const p = Words.parse(typed, data.projects, new Date());
-    commit(() => data.tasks.push({ id: uid(), place: 'next', note: '', doneAt: 0, pos: lastPos(), ...p, project: p.project || filter }),
+    commit(() => data.tasks.push({ id: uid(), place: 'next', note: '', doneAt: 0, pos: lastPos(), ...p, project: p.project || current() }),
       'Додано в «Далі»' + (p.date ? ': ' + dueText(p) : ''), true);
     $('quick-text').value = '';
     $('quick-hint').hidden = true;
   });
 
   // ---------- Проєкти й копія ----------
-  function renderProjects() {
-    $('project-list').replaceChildren(...sortedProjects().map((p) => {
-      const input = h('input', { 'aria-label': 'Назва проєкту', maxlength: '60' });
-      input.value = p.name;
-      input.addEventListener('change', () => {
-        const name = input.value.trim();
-        const now = data.projects.find((x) => x.id === p.id);
-        if (name && now) commit(() => { now.name = name; }); else input.value = p.name;
-      });
-      const swatch = h('button', {
-        class: 'swatch', 'data-color': colorOf(p.id), 'aria-label': 'Змінити колір: ' + p.name, title: 'Змінити колір',
-        onclick: () => {
-          const now = data.projects.find((x) => x.id === p.id);
-          if (now) commit(() => { now.color = COLORS[(COLORS.indexOf(colorOf(p.id)) + 1) % COLORS.length]; });
-          swatch.dataset.color = colorOf(p.id);
-        }
-      });
-      return h('div', { class: 'project-row' }, swatch, input, h('button', {
-        class: 'btn danger', 'aria-label': 'Прибрати проєкт ' + p.name,
-        onclick: () => {
-          commit(() => {
-            data.projects = data.projects.filter((x) => x.id !== p.id);
-            data.tasks.forEach((t) => { if (t.project === p.id) t.project = ''; });
-          });
-          renderProjects();
-        }
-      }, 'Прибрати'));
-    }));
+  const plural = (n, one, few, many) => {
+    const d = n % 10;
+    const dd = n % 100;
+    return n + ' ' + (d === 1 && dd !== 11 ? one : d >= 2 && d <= 4 && (dd < 12 || dd > 14) ? few : many);
+  };
+  function counts(id, open) {
+    const mine = open.filter((t) => t.project === id);
+    const late = mine.filter(isLate).length;
+    return mine.length ? plural(mine.length, 'відкрита задача', 'відкриті задачі', 'відкритих задач') + (late ? ', прострочено: ' + late : '') : 'Відкритих задач немає';
   }
+  function renderProjects(open) {
+    const list = sortedProjects();
+    $('project-grid').replaceChildren(...(list.length ? list.map((p) => h('button', { class: 'project-card', 'data-color': colorOf(p.id), onclick: () => go('project', p.id) },
+      h('span', { class: 't' }, p.name), p.about ? h('span', { class: 'about' }, p.about) : '', h('span', { class: 'm' }, counts(p.id, open))))
+      : [h('div', { class: 'slot wide' }, 'Проєктів ще немає. Створи перший: назва, суть і колір.')]));
+    if (view !== 'project') return;
+    const p = data.projects.find((x) => x.id === opened);
+    $('project-head').dataset.color = p ? colorOf(p.id) : 'none';
+    $('project-name').textContent = p ? p.name : 'Проєкт не знайдено';
+    $('project-about').textContent = p ? p.about || '' : '';
+    $('project-about').hidden = !p || !p.about;
+    $('project-count').textContent = p ? counts(p.id, open) : '';
+    $('project-edit').hidden = !p;
+  }
+
+  // Вибір проєкту в задачі.
+  let touched = false;
+  function chooseProject(id) {
+    const option = (value, name, color) => {
+      const input = h('input', { type: 'radio', name: 'project', value });
+      input.checked = value === id;
+      return h('label', { 'data-color': color }, input, h('span', null, name));
+    };
+    $('f-projects').replaceChildren(option('', 'Без проєкту', 'none'), ...sortedProjects().map((p) => option(p.id, p.name, colorOf(p.id))),
+      h('button', { class: 'add', onclick: () => openProject('', (fresh) => { touched = true; chooseProject(fresh); }) }, 'Новий проєкт'));
+  }
+  $('f-projects').addEventListener('change', () => { touched = true; });
+
+  // Вікно проєкту: назва, суть, колір.
+  let project = '';
+  let created = null;
+  function openProject(id, then) {
+    const p = id ? data.projects.find((x) => x.id === id) : null;
+    project = p ? p.id : '';
+    created = then || null;
+    $('project-title').textContent = p ? 'Проєкт' : 'Новий проєкт';
+    $('p-name').value = p ? p.name : '';
+    $('p-about').value = p ? p.about || '' : '';
+    const color = p ? colorOf(p.id) : freeColor();
+    $('p-colors').replaceChildren(...COLORS.map((c) => {
+      const input = h('input', { type: 'radio', name: 'color', value: c, 'aria-label': COLOR_NAMES[c] });
+      input.checked = c === color;
+      return h('label', { 'data-color': c, title: COLOR_NAMES[c] }, input, h('span', { 'aria-hidden': 'true' }));
+    }));
+    $('p-delete').hidden = !p;
+    $('project-dialog').showModal();
+    if (!p) $('p-name').focus();
+  }
+  $('project-edit').addEventListener('click', () => openProject(opened));
   $('project-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const name = $('p-name').value.trim();
-    if (!name) return;
-    commit(() => data.projects.push({ id: uid(), name, color: freeColor(), pos: Math.max(0, ...data.projects.map((p) => p.pos)) + 1 }));
-    $('p-name').value = '';
-    renderProjects();
+    if (!name) { $('p-name').value = ''; $('p-name').focus(); return; }
+    const values = { name, about: $('p-about').value.trim(), color: document.querySelector('[name=color]:checked').value };
+    const p = data.projects.find((x) => x.id === project);
+    const id = p ? p.id : uid();
+    commit(() => {
+      if (p) Object.assign(p, values);
+      else data.projects.push({ id, ...values, pos: Math.max(0, ...data.projects.map((x) => x.pos)) + 1 });
+    }, p ? '' : 'Проєкт створено');
+    $('project-dialog').close();
+    if (created) created(id);
+    else if (!p) go('project', id);
+  });
+  $('p-delete').addEventListener('click', () => {
+    const id = project;
+    $('project-dialog').close();
+    commit(() => {
+      data.projects = data.projects.filter((x) => x.id !== id);
+      data.tasks.forEach((t) => { if (t.project === id) t.project = ''; });
+    }, 'Проєкт видалено, його задачі лишилися без проєкту', true);
+    go('projects');
   });
 
   $('export').addEventListener('click', async () => {
@@ -579,7 +664,7 @@
       KINDS.forEach((k) => data[k].forEach((x) => { x.at = x.at || Date.now(); x.dirty = true; }));
       save();
     },
-    wipe() { data = blank(); filter = ''; query = $('search').value = ''; undoList = null; $('toast').hidden = true; save(); render(); },
+    wipe() { data = blank(); filter = opened = ''; query = $('search').value = ''; undoList = null; $('toast').hidden = true; save(); render(); },
     pending: () => [...KINDS.flatMap((kind) => data[kind].filter((x) => x.dirty).map((item) => ({ kind, item }))),
       ...data.gone.filter((g) => g.dirty).map((g) => ({ kind: g.kind, item: { id: g.id, at: g.at, gone: true } }))].map(clone),
     sent(list) {
@@ -620,7 +705,8 @@
       if (!s.signedIn) {
         document.querySelectorAll('dialog[open]').forEach((d) => d.close());
         $('toast').hidden = true;
-        setView('focus');
+        history.replaceState(null, '', location.pathname);
+        route();
       }
     }
     document.querySelectorAll('[data-sync-status]').forEach((el) => {
@@ -653,7 +739,7 @@
   $('sync-now').addEventListener('click', () => Sync.run());
   $('logout').addEventListener('click', async () => {
     const error = await Sync.logout();
-    if (error) { $('settings-dialog').close(); toast(error); } else renderProjects();
+    if (error) { $('settings-dialog').close(); toast(error); }
   });
 
   // ---------- Розмір тексту ----------
@@ -673,10 +759,11 @@
   applySize();
 
   // ---------- Навігація ----------
-  document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.tab)));
+  document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
   document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.open === 'task') openTask();
-    else { renderProjects(); $('settings-dialog').showModal(); }
+    else if (b.dataset.open === 'project') openProject();
+    else $('settings-dialog').showModal();
   }));
   document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
 
@@ -685,8 +772,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
   setInterval(() => { if (!document.querySelector('dialog[open]') && !document.activeElement.closest('#focus, .panel')) render(); }, 60000);
 
-  setView('focus');
-  render();
+  route();
   Sync.start(store, showSync);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   if ('serviceWorker' in navigator && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -46,8 +46,8 @@ const Sync = (() => {
 
   const rows = {
     projects: {
-      out: (x) => ({ id: x.id, name: x.gone ? '' : x.name, color: x.color || '', pos: x.pos || 0, deleted: !!x.gone, changed_at: x.at }),
-      in: (r) => ({ id: r.id, name: r.name, color: r.color || '', pos: r.pos, at: r.changed_at, gone: r.deleted })
+      out: (x) => ({ id: x.id, name: x.gone ? '' : x.name, color: x.color || '', about: x.gone ? '' : x.about || '', pos: x.pos || 0, deleted: !!x.gone, changed_at: x.at }),
+      in: (r) => ({ id: r.id, name: r.name, color: r.color || '', about: r.about || '', pos: r.pos, at: r.changed_at, gone: r.deleted })
     },
     tasks: {
       // Для видаленої задачі в базі лишається тільки позначка, без тексту.
