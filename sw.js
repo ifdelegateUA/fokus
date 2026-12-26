@@ -1,8 +1,8 @@
 // Спершу мережа, щоб оновлення приходили одразу; без інтернету беремо збережену копію.
 // Після змін онови номер і тут, і в index.html (?v=).
-const CACHE = 'fokus-26';
-const FILES = ['./', 'index.html', 'styles.css?v=26', 'app.js?v=26', 'sync.js?v=26', 'words.js?v=26', 'manifest.webmanifest',
-  'fonts/onest-cyrillic.woff2', 'fonts/onest-latin.woff2', 'img/city-tall-dark.webp', 'img/city-wide-dark.webp', 'img/city-tall-light.webp', 'img/city-wide-light.webp', 'icons/logo-32.png', 'icons/logo-180.png', 'icons/logo-192.png', 'icons/logo-512.png'];
+const CACHE = 'fokus-27';
+const FILES = ['./', 'index.html', 'styles.css?v=27', 'app.js?v=27', 'sync.js?v=27', 'words.js?v=27', 'manifest.webmanifest',
+  'fonts/onest-cyrillic.woff2', 'fonts/onest-latin.woff2', 'img/city-tall-dark.webp', 'img/city-wide-dark.webp', 'img/city-tall-light.webp', 'img/city-wide-light.webp'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
@@ -17,6 +17,8 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith(self.registration.scope)) return;
+  // Значок вкладки браузер бере сам, напряму.
+  if (/\/(favicon\.ico|icons\/)/.test(e.request.url)) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     try {
