@@ -1,8 +1,8 @@
 // Спершу мережа, щоб оновлення приходили одразу; без інтернету беремо збережену копію.
 // Після змін онови номер і тут, і в index.html (?v=).
-const CACHE = 'fokus-17';
-const FILES = ['./', 'index.html', 'styles.css?v=17', 'app.js?v=17', 'sync.js?v=17', 'words.js?v=17', 'manifest.webmanifest',
-  'fonts/onest-cyrillic.woff2', 'fonts/onest-latin.woff2', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'fokus-18';
+const FILES = ['./', 'index.html', 'styles.css?v=18', 'app.js?v=18', 'sync.js?v=18', 'words.js?v=18', 'manifest.webmanifest',
+  'fonts/onest-cyrillic.woff2', 'fonts/onest-latin.woff2', 'img/city-tall-dark.webp', 'img/city-wide-dark.webp', 'img/city-tall-light.webp', 'img/city-wide-light.webp', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));

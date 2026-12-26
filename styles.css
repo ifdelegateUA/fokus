@@ -405,3 +405,10 @@ dialog .plan-row:has(:checked),dialog .plan-row.pick{background:var(--c)}
   #morning-skip::before,#morning-skip::after{content:"";grid-area:1/1;width:16px;height:2px;border-radius:1px;background:currentColor;transform:rotate(45deg)}
   #morning-skip::after{transform:rotate(-45deg)}
 }
+
+/* Розмита панорама міста на фоні. Окремий нерухомий шар, бо background-attachment:fixed на iPhone не працює. */
+:root{--city-tall:url("img/city-tall-light.webp");--city-wide:url("img/city-wide-light.webp")}
+@media (prefers-color-scheme:dark){:root{--city-tall:url("img/city-tall-dark.webp");--city-wide:url("img/city-wide-dark.webp")}}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--city-wide) center bottom/cover no-repeat;pointer-events:none}
+@media (max-aspect-ratio:1/1){body::before{height:100lvh;bottom:auto;background-image:var(--city-tall)}}
+.panel,.search,.morning,.quiet:not(dialog *),.nav{background:color-mix(in srgb,var(--panel) 84%,transparent)}
