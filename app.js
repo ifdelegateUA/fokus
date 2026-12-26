@@ -506,8 +506,32 @@
     $('f-full').hidden = !blocked;
     $('f-delete').hidden = !t;
     $('task-dialog').showModal();
+    $('task-form').scrollTop = 0;
+    ['f-text', 'f-note'].forEach((x) => grow($(x)));
+    showChosen();
     if (!t) $('f-text').focus();
   }
+
+  // Поле росте разом із текстом.
+  function grow(el) {
+    el.style.height = 'auto';
+    el.style.height = el.scrollHeight + 'px';
+  }
+  ['f-text', 'f-note'].forEach((x) => $(x).addEventListener('input', () => grow($(x))));
+
+  // На телефоні дата, час і повтор стоять в один ряд: замість системного поля видно короткий підпис.
+  function showWhen() {
+    const texts = { 'f-date': shortDue({ date: $('f-date').value }), 'f-time': $('f-time').value, 'f-repeat': $('f-repeat').value && $('f-repeat').selectedOptions[0].textContent };
+    for (const [id, text] of Object.entries(texts)) {
+      const box = $(id).parentElement;
+      box.classList.toggle('set', !!text);
+      box.querySelector('.val').textContent = text || box.querySelector('.cap').textContent;
+    }
+  }
+  $('f-time').addEventListener('change', showWhen);
+  ['f-date', 'f-time'].forEach((x) => $(x).addEventListener('click', () => {
+    if (matchMedia('(max-width:760px) and (pointer:fine)').matches) try { $(x).showPicker(); } catch { /* відкриється саме */ }
+  }));
 
   // Дні для «Щотижня». Дата задачі завжди припадає на один з обраних днів.
   const dayBoxes = () => [...document.querySelectorAll('[name=day]')];
@@ -517,6 +541,7 @@
     const weekly = $('f-repeat').value === 'week';
     $('f-days').hidden = !weekly;
     if (weekly) $('f-first').textContent = 'Найближча: ' + dueText({ date: $('f-date').value || today() });
+    showWhen();
   }
   let guessed = false; // день запропоновано нами: перший дотик до іншого його замінить
   let ownDate = false; // дату обрано вручну: дні шукаємо від неї, а не від сьогодні
@@ -540,7 +565,7 @@
     const date = $('f-date').value;
     ownDate = !!date;
     guessed = false;
-    if ($('f-repeat').value !== 'week') return;
+    if ($('f-repeat').value !== 'week') { showWhen(); return; }
     const days = pickedDays();
     if (date && days.length === 1) setDays([Words.iso(date)]);
     else if (date) $('f-date').value = Words.align(Words.weekly(days), date);
@@ -670,6 +695,13 @@
     };
     $('f-projects').replaceChildren(option('', 'Без проєкту', 'none'), ...sortedProjects().map((p) => option(p.id, p.name, colorOf(p.id))),
       h('button', { class: 'add', onclick: () => openProject('', (fresh) => { touched = true; chooseProject(fresh); }) }, 'Новий проєкт'));
+    showChosen();
+  }
+  // На телефоні проєкти стоять в один ряд: прокручуємо його до обраного.
+  function showChosen() {
+    const row = $('f-projects');
+    const mark = row.querySelector(':checked');
+    if (mark) row.scrollLeft = mark.value ? mark.parentElement.offsetLeft - row.offsetLeft - 40 : 0;
   }
   $('f-projects').addEventListener('change', () => { touched = true; });
 
