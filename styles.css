@@ -412,3 +412,14 @@ dialog .plan-row:has(:checked),dialog .plan-row.pick{background:var(--c)}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--city-wide) center bottom/cover no-repeat;pointer-events:none}
 @media (max-aspect-ratio:1/1){body::before{height:100lvh;bottom:auto;background-image:var(--city-tall)}}
 .panel,.search,.morning,.quiet:not(dialog *),.nav{background:color-mix(in srgb,var(--panel) 84%,transparent)}
+
+/* Плитки проєктів удвічі нижчі */
+.project-card{min-height:95px;padding:16px 20px;gap:4px;border-radius:22px}
+.project-card .t{font-size:calc(21px*var(--size))}
+.project-card .about{font-size:calc(14px*var(--size));-webkit-line-clamp:1}
+.project-card .m{font-size:calc(14px*var(--size))}
+@media (max-width:760px){
+  .project-grid{gap:8px}
+  .project-card{min-height:70px;padding:11px 18px;gap:2px}
+  .project-card .t{font-size:calc(19px*var(--size))}
+}
