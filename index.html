@@ -11,10 +11,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="styles.css?v=13">
-<script src="words.js?v=13" defer></script>
-<script src="sync.js?v=13" defer></script>
-<script src="app.js?v=13" defer></script>
+<link rel="stylesheet" href="styles.css?v=14">
+<script src="words.js?v=14" defer></script>
+<script src="sync.js?v=14" defer></script>
+<script src="app.js?v=14" defer></script>
 </head>
 <body data-view="focus">
 <main class="gate" id="gate" hidden>
@@ -79,13 +79,15 @@
         <button type="button" class="btn quiet only-phone" data-open="settings">Налаштування</button>
       </div>
       <div class="project-head for-project" id="project-head">
-        <button type="button" class="back" data-tab="projects">Усі проєкти</button>
-        <h2 class="big" id="project-name"></h2>
-        <p id="project-about"></p>
-        <div class="project-foot">
+        <button type="button" class="back" data-tab="projects" aria-label="Усі проєкти" title="Усі проєкти"></button>
+        <div class="project-line">
+          <h2 id="project-name"></h2>
           <span id="project-count"></span>
-          <button type="button" class="btn white" id="project-edit">Редагувати</button>
+          <button type="button" id="project-about" aria-expanded="false" title="Показати весь опис"></button>
         </div>
+        <button type="button" class="btn edit" id="project-edit" aria-label="Редагувати проєкт" title="Редагувати">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16l.8-3.4L13.2 4.2a1.6 1.6 0 0 1 2.3 0l.3.3a1.6 1.6 0 0 1 0 2.3L7.4 15.2z"></path></svg><span>Редагувати</span>
+        </button>
       </div>
       <button type="button" class="sync-line only-phone" data-open="settings" data-sync-status></button>
       <div class="projects chips for-all" data-projects></div>

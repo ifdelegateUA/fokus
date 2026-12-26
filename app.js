@@ -435,7 +435,7 @@
     view = id ? 'project' : ['projects', 'all'].includes(hash) ? hash : 'focus';
     opened = id;
     const moved = view + opened !== was;
-    if (moved) query = $('search').value = '';
+    if (moved) { query = $('search').value = ''; $('project-about').setAttribute('aria-expanded', 'false'); }
     document.body.dataset.view = view;
     const tab = view === 'project' ? 'projects' : view;
     document.querySelectorAll('.nav [data-tab], .tabs [data-tab]').forEach((b) => {
@@ -598,7 +598,9 @@
     $('project-name').textContent = p ? p.name : 'Проєкт не знайдено';
     $('project-about').textContent = p ? p.about || '' : '';
     $('project-about').hidden = !p || !p.about;
-    $('project-count').textContent = p ? counts(p.id, open) : '';
+    const mine = open.filter((t) => t.project === opened);
+    const lateHere = mine.filter(isLate).length;
+    $('project-count').textContent = !p ? '' : (mine.length ? plural(mine.length, 'задача', 'задачі', 'задач') : 'Задач немає') + (lateHere ? ', прострочено: ' + lateHere : '');
     $('project-edit').hidden = !p;
   }
 
@@ -653,6 +655,9 @@
     $('project-dialog').showModal();
     if (!p) $('p-name').focus();
   }
+  $('project-about').addEventListener('click', () => {
+    $('project-about').setAttribute('aria-expanded', String($('project-about').getAttribute('aria-expanded') !== 'true'));
+  });
   $('project-edit').addEventListener('click', () => openProject(opened));
   $('project-form').addEventListener('submit', (e) => {
     e.preventDefault();

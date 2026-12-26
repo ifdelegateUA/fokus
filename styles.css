@@ -260,12 +260,6 @@ body[data-view=projects] .quick{display:none}
 .project-card .t{font-size:calc(24px*var(--size));line-height:1.15;font-weight:700;letter-spacing:-.02em;overflow-wrap:anywhere}
 .project-card .about{font-size:calc(15px*var(--size));display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
 .project-card .m{margin-top:auto;font-size:calc(15px*var(--size));font-weight:600}
-.project-head{flex-direction:column;align-items:flex-start;gap:10px;border-radius:34px;padding:20px 28px 24px;background:var(--c);color:var(--oc,#15151a)}
-.project-head .big{white-space:normal;font-size:calc(clamp(30px,4vw,44px)*var(--size));line-height:1.08;overflow-wrap:anywhere}
-.project-head p{max-width:70ch;white-space:pre-line;overflow-wrap:anywhere}
-.project-foot{width:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-weight:600}
-.back{min-height:44px;border:0;background:transparent;padding:0;font-size:calc(15px*var(--size));font-weight:500;display:flex;align-items:center;gap:10px}
-.back::before{content:"";width:9px;height:9px;border:solid;border-width:0 0 2px 2px;transform:rotate(45deg);margin-left:3px}
 .tag{display:inline-block;max-width:100%;margin-right:8px;padding:2px 10px;border-radius:12px;background:var(--c);color:var(--oc,#15151a);font-weight:500;line-height:1.35;overflow-wrap:anywhere}
 .open .m:has(.tag){margin-top:4px;line-height:1.7}
 .choose{display:flex;flex-wrap:wrap;gap:8px}
@@ -284,7 +278,6 @@ body[data-view=projects] .quick{display:none}
   .tabs{grid-template-columns:1fr 1fr 1.15fr 56px;gap:2px;padding:7px}
   .tabs button{padding:0 2px;font-size:min(calc(15px*var(--size)),4.1vw)}
   .tabs .plus{width:56px}
-  .project-head{padding:12px 20px 18px;border-radius:30px}
   .project-grid{gap:10px}
   .project-card{min-height:140px;padding:20px}
 }
@@ -330,3 +323,24 @@ dialog .plan-row:has(:checked),dialog .plan-row.pick{background:var(--c)}
 @keyframes fresh{from{background:var(--line)}}
 .item.fresh{border-radius:12px;animation:fresh 1.8s ease-out}
 @media (prefers-reduced-motion:reduce){.item.fresh{animation:none}}
+
+/* Шапка проєкту в один рядок */
+.project-head{align-items:center;gap:4px;padding:4px;border-radius:26px;background:var(--c);color:var(--oc,#15151a)}
+.back{flex:none;width:44px;height:44px;border:0;border-radius:22px;background:transparent;display:grid;place-items:center;padding:0}
+.back::before{content:"";width:10px;height:10px;margin-left:4px;border:solid;border-width:0 0 2px 2px;transform:rotate(45deg)}
+.project-line{flex:1;min-width:0;display:flex;align-items:baseline;gap:14px}
+.project-line h2{flex:0 1 auto;min-width:0;font-size:calc(20px*var(--size));line-height:1.25;font-weight:700;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.project-line span{flex:none;font-size:calc(14px*var(--size))}
+#project-about{flex:1 1 0;min-width:0;border:0;background:transparent;padding:0;text-align:left;font-size:calc(14px*var(--size));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#project-about[aria-expanded=true]{white-space:pre-line;overflow-wrap:anywhere}
+.edit{flex:none;min-height:44px;border-radius:22px;background:transparent;color:inherit;padding:0 16px}
+.edit svg{display:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+@media (max-width:760px){
+  .project-line{flex-wrap:wrap;gap:0 10px}
+  .project-line h2{flex:1 1 100%;font-size:calc(17px*var(--size))}
+  .project-line span,#project-about{font-size:calc(13px*var(--size));line-height:1.3}
+  .project-line span{flex:0 1 auto;max-width:72%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .edit{width:44px;padding:0;display:grid;place-items:center}
+  .edit svg{display:block}
+  .edit span{display:none}
+}
