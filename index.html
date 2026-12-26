@@ -11,10 +11,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="styles.css?v=15">
-<script src="words.js?v=15" defer></script>
-<script src="sync.js?v=15" defer></script>
-<script src="app.js?v=15" defer></script>
+<link rel="stylesheet" href="styles.css?v=16">
+<script src="words.js?v=16" defer></script>
+<script src="sync.js?v=16" defer></script>
+<script src="app.js?v=16" defer></script>
 </head>
 <body data-view="focus">
 <main class="gate" id="gate" hidden>
@@ -76,7 +76,6 @@
     <section class="all-section" aria-label="Задачі">
       <div class="head for-all">
         <h2 class="big">Усі задачі</h2>
-        <button type="button" class="btn quiet only-phone" data-open="settings">Налаштування</button>
       </div>
       <div class="project-head for-project" id="project-head">
         <button type="button" class="back" data-tab="projects" aria-label="Усі проєкти" title="Усі проєкти"></button>
@@ -91,7 +90,12 @@
       </div>
       <button type="button" class="sync-line only-phone" data-open="settings" data-sync-status></button>
       <div class="projects chips for-all" data-projects></div>
-      <input type="search" id="search" class="search" aria-label="Пошук задач" placeholder="Пошук" autocomplete="off">
+      <div class="search-row">
+        <input type="search" id="search" class="search" aria-label="Пошук задач" placeholder="Пошук" autocomplete="off">
+        <button type="button" class="gear" data-open="settings" aria-label="Налаштування" title="Налаштування">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.4a2.6 2.6 0 1 0 0 5.2a2.6 2.6 0 1 0 0-5.2M8 14.4a2.6 2.6 0 1 0 0 5.2a2.6 2.6 0 1 0 0-5.2"></path></svg>
+        </button>
+      </div>
       <div class="columns">
         <div class="panel">
           <h3>Далі</h3>

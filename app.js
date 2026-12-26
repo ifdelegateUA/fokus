@@ -276,9 +276,23 @@
   const act = (name, label, onclick, t) => h('button', { class: 'btn quiet act', 'aria-label': label + ': ' + t.text, title: label, onclick }, icon(name), h('span', null, label));
   const moveBtn = (t) => act('move', 'Перенести', () => openMove(t.id), t);
 
-  // У спільному списку кожна задача підписана кольоровою назвою проєкту.
+  // Коротка дата для телефона, де задача займає один рядок.
+  const weekDay = new Intl.DateTimeFormat('uk', { weekday: 'short' });
+  function shortDue(t) {
+    if (!t.date) return '';
+    const d = new Date(t.date + 'T12:00');
+    const days = Math.round((d - new Date(today() + 'T12:00')) / 864e5);
+    const near = { '-1': 'вчора', 0: 'сьогодні', 1: 'завтра' }[days];
+    const two = (n) => String(n).padStart(2, '0');
+    const day = near || (days > 0 && days < 14 ? weekDay.format(d) + ' ' + d.getDate() : two(d.getDate()) + '.' + two(d.getMonth() + 1));
+    return day + (t.time ? ', ' + t.time : '');
+  }
+
+  // У спільному списку кожна задача підписана кольоровою назвою проєкту; на телефоні це крапка.
   function rowMeta(t) {
-    const el = meta(t, false);
+    const full = meta(t, false);
+    full.className = 'full';
+    const el = h('span', { class: 'm' }, full, h('span', { class: 'short' + (isLate(t) ? ' is-late' : '') }, shortDue(t)));
     const name = view === 'project' ? '' : projectName(t.project);
     if (name) el.prepend(h('span', { class: 'tag', 'data-color': colorOf(t.project) }, name));
     return el;
@@ -865,6 +879,13 @@
     else $('settings-dialog').showModal();
   }));
   document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+
+  // На телефоні дії відкриваються свайпом рядка вліво. Відкритим лишається тільки один.
+  document.querySelector('.columns').addEventListener('scroll', (e) => {
+    const row = e.target;
+    if (!row.classList || !row.classList.contains('item') || row.scrollLeft < 40) return;
+    document.querySelectorAll('.item').forEach((x) => { if (x !== row && x.scrollLeft && !x.dataset.closing) { x.dataset.closing = '1'; x.scrollTo({ left: 0, behavior: 'smooth' }); setTimeout(() => delete x.dataset.closing, 400); } });
+  }, true);
 
   // Зміни в іншій вкладці та перехід через північ.
   addEventListener('storage', (e) => { if (e.key === SIZE_KEY) applySize(); if (e.key === KEY) { data = load(); render(); } });
