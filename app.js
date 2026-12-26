@@ -805,7 +805,7 @@
     try { next = clean(JSON.parse(await file.text())); } catch { /* повідомлення нижче */ }
     e.target.value = '';
     $('settings-dialog').close();
-    if (!next) return toast('Це не схоже на копію «Фокуса». Нічого не змінено.');
+    if (!next) return toast('Це не схоже на копію «Just do iT». Нічого не змінено.');
     commit(() => { data.tasks = next.tasks; data.projects = next.projects; }, 'Відновлено з копії. Задач: ' + next.tasks.length, true);
   });
 
