@@ -533,6 +533,17 @@
     if (matchMedia('(max-width:760px) and (pointer:fine)').matches) try { $(x).showPicker(); } catch { /* відкриється саме */ }
   }));
 
+  // iPhone не зменшує сторінку, коли з'являється клавіатура, тож видиму частину рахуємо самі.
+  const seenPart = window.visualViewport;
+  function fitWindow() {
+    const zoomed = seenPart.scale > 1.01;
+    const top = zoomed ? 0 : Math.max(0, Math.round(seenPart.offsetTop));
+    const keys = zoomed ? 0 : Math.max(0, Math.round(innerHeight - seenPart.height - seenPart.offsetTop));
+    $('task-dialog').style.setProperty('--vt', top + 'px');
+    $('task-dialog').style.setProperty('--kb', keys + 'px');
+  }
+  if (seenPart) ['resize', 'scroll'].forEach((x) => seenPart.addEventListener(x, fitWindow));
+
   // Дні для «Щотижня». Дата задачі завжди припадає на один з обраних днів.
   const dayBoxes = () => [...document.querySelectorAll('[name=day]')];
   const pickedDays = () => dayBoxes().filter((b) => b.checked).map((b) => Number(b.value));

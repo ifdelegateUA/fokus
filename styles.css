@@ -452,8 +452,8 @@ dialog #f-note{min-height:0;max-height:26vh;padding:10px 14px;line-height:1.4}
 #task-form .when :is(input,select){height:44px;padding:0 12px}
 #task-form .actions .btn{min-height:46px;padding:0 16px}
 @media (max-width:760px){
-  /* Вікно вгорі, щоб клавіатура його не закривала. */
-  #task-dialog{margin-top:calc(8px + env(safe-area-inset-top));border-radius:26px;max-height:calc(100dvh - 16px - env(safe-area-inset-top))}
+  /* По центру видимої частини екрана: --kb це висота клавіатури, --vt зсув, їх задає скрипт. */
+  #task-dialog{--t:max(var(--vt,0px),env(safe-area-inset-top));--b:max(var(--kb,0px),env(safe-area-inset-bottom));inset:var(--t) 0 var(--b);margin:auto;border-radius:26px;max-height:calc(100% - var(--t) - var(--b) - 16px)}
   .when .field{position:relative;height:44px;gap:0}
   .when .cap{position:absolute;opacity:0;pointer-events:none}
   #task-form .when :is(input,select){position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
@@ -461,3 +461,6 @@ dialog #f-note{min-height:0;max-height:26vh;padding:10px 14px;line-height:1.4}
   .when .set .val{color:var(--ink);font-weight:600}
   .when .field:focus-within .val{background:var(--fill-on)}
 }
+
+/* Під час роботи у вікні решта сайту розмита */
+dialog::backdrop{background:rgba(8,8,12,.5);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
