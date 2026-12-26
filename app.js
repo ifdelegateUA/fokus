@@ -468,7 +468,7 @@
     if (moved) { query = $('search').value = ''; $('project-about').setAttribute('aria-expanded', 'false'); }
     document.body.dataset.view = view;
     const tab = view === 'project' ? 'projects' : view;
-    document.querySelector('.tabs .plus').setAttribute('aria-label', view === 'tools' ? 'Додати посилання' : 'Додати задачу');
+    document.querySelector('.tabs .plus').setAttribute('aria-label', { tools: 'Додати посилання', projects: 'Новий проєкт' }[view] || 'Додати задачу');
     document.querySelectorAll('.nav [data-tab], .tabs [data-tab]').forEach((b) => {
       if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
@@ -991,8 +991,8 @@
   document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
   document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.open === 'link' || (b.dataset.open === 'task' && view === 'tools')) openLinkForm();
+    else if (b.dataset.open === 'project' || (b.dataset.open === 'task' && view === 'projects')) openProject();
     else if (b.dataset.open === 'task') openTask();
-    else if (b.dataset.open === 'project') openProject();
     else $('settings-dialog').showModal();
   }));
   document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
