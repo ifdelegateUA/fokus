@@ -170,7 +170,7 @@
   const reopen = (id) => commit(() => place(find(id), 'next'), 'Задача знову в «Далі»', true);
   function focusOn(id) {
     if (isFull()) return openSwap(id);
-    commit(() => place(find(id), 'focus'), 'Додано у фокус', true);
+    commit(() => place(find(id), 'focus'), 'Додано в «Just do it»', true);
   }
   // Фокус повний: питаємо, що замінити. Нова задача стає на місце старої.
   function openSwap(id) {
@@ -182,7 +182,7 @@
         const fresh = find(id);
         const out = find(old.id);
         if (!fresh || !out || out.place !== 'focus') return;
-        commit(() => { const { pos } = out; place(out, 'next'); place(fresh, 'focus'); fresh.pos = pos; }, 'Замінено у фокусі', true);
+        commit(() => { const { pos } = out; place(out, 'next'); place(fresh, 'focus'); fresh.pos = pos; }, 'Замінено в «Just do it»', true);
       }
     }, h('span', { class: 'open' }, h('span', { class: 't' }, old.text), meta(old, true)))));
     $('swap-dialog').showModal();
@@ -322,7 +322,7 @@
         h('div', { class: 'pair' }, h('button', { class: 'round', 'aria-label': 'Готово: ' + t.text, title: 'Готово', onclick: () => finish(t.id) }, icon('done')),
           h('button', { class: 'round go', 'aria-label': 'Почати: ' + t.text, title: 'Почати зараз', onclick: () => start(t.id) }))));
     if (!focus.length) cards.push(h('div', { class: 'slot wide' }, data.tasks.length
-      ? 'Фокус порожній. Візьми задачу зі списку «Далі».'
+      ? 'Тут порожньо. Візьми задачу зі списку «Далі».'
       : 'Тут будуть до 5 задач, над якими працюєш зараз. Додай першу.'));
     else if (!isFull()) cards.push(h('div', { class: 'slot' }, 'Вільних місць: ' + (FOCUS_LIMIT - focus.length)));
     $('focus').replaceChildren(...cards);
@@ -348,9 +348,9 @@
     const sunday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ((7 - now.getDay()) % 7), 12);
     const groupOf = (t) => (!t.date ? 'none' : isLate(t) ? 'late' : t.date === today() ? 'today' : t.date <= ymd(sunday) ? 'week' : 'later');
     const queue = inPlace('next').filter(seen).sort(byDue);
-    const toRow = (t) => item(t, moveBtn(t), act('focus', 'У фокус', () => focusOn(t.id), t));
+    const toRow = (t) => item(t, moveBtn(t), act('focus', 'Just do it', () => focusOn(t.id), t));
     const groups = [
-      ['focus', 'У фокусі', focus.filter(seen).map((t) => item(t, moveBtn(t), act('back', 'Відкласти', () => later(t.id), t)))],
+      ['focus', 'Just do it', focus.filter(seen).map((t) => item(t, moveBtn(t), act('back', 'Відкласти', () => later(t.id), t)))],
       ...[['late', 'Прострочено'], ['today', 'Сьогодні'], ['week', 'Цей тиждень'], ['later', 'Пізніше'], ['none', 'Без терміну']]
         .map(([key, name]) => [key, name, queue.filter((t) => groupOf(t) === key).map(toRow)])
     ].filter(([, , rows]) => rows.length).map(([key, name, rows]) => {
@@ -390,7 +390,7 @@
     $('plan-open').hidden = !plan.length;
     $('morning').hidden = !plan.length || seenDay === today();
     const lateCount = plan.filter(isLate).length;
-    $('morning-text').textContent = (Sync.state().name ? Sync.state().name + ', що' : 'Що') + ' сьогодні головне?' + (focus.length ? ' У фокусі лишилося: ' + focus.length + '.' : '') + (lateCount ? ' Прострочено: ' + lateCount + '.' : '');
+    $('morning-text').textContent = (Sync.state().name ? Sync.state().name + ', що' : 'Що') + ' сьогодні головне?' + (focus.length ? ' У «Just do it» лишилося: ' + focus.length + '.' : '') + (lateCount ? ' Прострочено: ' + lateCount + '.' : '');
   }
 
   // ---------- План на день ----------
@@ -848,7 +848,7 @@
     // Два пристрої могли разом набрати понад 5 задач у фокусі.
     trimFocus() {
       const extra = inPlace('focus').slice(FOCUS_LIMIT);
-      if (extra.length) commit(() => extra.forEach((t) => place(t, 'next')), 'У фокусі було понад 5 задач. Зайві перенесено в «Далі».');
+      if (extra.length) commit(() => extra.forEach((t) => place(t, 'next')), 'У «Just do it» було понад 5 задач. Зайві перенесено в «Далі».');
     }
   };
 

@@ -12,10 +12,10 @@
 <link rel="icon" sizes="32x32" href="icons/logo-32.png">
 <link rel="icon" sizes="192x192" href="icons/logo-192.png">
 <link rel="apple-touch-icon" href="icons/logo-180.png">
-<link rel="stylesheet" href="styles.css?v=24">
-<script src="words.js?v=24" defer></script>
-<script src="sync.js?v=24" defer></script>
-<script src="app.js?v=24" defer></script>
+<link rel="stylesheet" href="styles.css?v=25">
+<script src="words.js?v=25" defer></script>
+<script src="sync.js?v=25" defer></script>
+<script src="app.js?v=25" defer></script>
 </head>
 <body data-view="focus">
 <main class="gate" id="gate" hidden>
@@ -31,7 +31,7 @@
 <div class="app" id="app" hidden>
   <header class="top">
     <nav class="nav" aria-label="Розділи">
-      <button type="button" data-tab="focus">Фокус</button>
+      <button type="button" data-tab="focus">Just do it</button>
       <button type="button" data-tab="projects">Проєкти</button>
       <button type="button" data-tab="all">Усі задачі</button>
     </nav>
@@ -50,7 +50,7 @@
 
     <section class="focus-section" aria-labelledby="focus-title">
       <div class="head">
-        <h2 class="big" id="focus-title">У фокусі</h2>
+        <h2 class="big" id="focus-title">Just do it</h2>
         <span class="count" id="focus-note"></span>
         <button type="button" class="btn quiet" id="plan-open">План на день</button>
       </div>
@@ -117,7 +117,7 @@
   </main>
 
   <nav class="tabs" aria-label="Розділи">
-    <button type="button" data-tab="focus">Фокус</button>
+    <button type="button" data-tab="focus">Just do it</button>
     <button type="button" data-tab="projects">Проєкти</button>
     <button type="button" data-tab="all">Усі задачі</button>
     <button type="button" class="plus" data-open="task" aria-label="Додати задачу"></button>
@@ -139,11 +139,11 @@
     <fieldset>
       <legend class="unseen">Куди</legend>
       <div class="picks">
-        <label><input type="radio" name="place" value="focus"><span>У фокус</span></label>
+        <label><input type="radio" name="place" value="focus"><span>Just do it</span></label>
         <label><input type="radio" name="place" value="next"><span>Далі</span></label>
         <label><input type="radio" name="place" value="wait"><span>Чекаю</span></label>
       </div>
-      <p class="hint" id="f-full" hidden>У фокусі вже 5 задач. Щоб додати ще одну, заверши або відклади якусь із них.</p>
+      <p class="hint" id="f-full" hidden>У «Just do it» вже 5 задач. Щоб додати ще одну, заверши або відклади якусь із них.</p>
     </fieldset>
     <div class="when">
       <label class="field"><span class="cap">Дата</span> <input type="date" id="f-date"><span class="val" aria-hidden="true"></span></label>
@@ -195,7 +195,7 @@
     <p class="hint">Обери до 5 задач. Решта чекатиме в «Далі».</p>
     <div id="plan-list"></div>
     <div class="actions sticky">
-      <button type="submit" class="btn primary grow">Взяти у фокус</button>
+      <button type="submit" class="btn primary grow">Взяти в «Just do it»</button>
       <button type="button" class="btn plain" data-close>Скасувати</button>
     </div>
   </form>
@@ -203,7 +203,7 @@
 
 <dialog id="swap-dialog" aria-labelledby="swap-title">
   <div class="sheet">
-    <h2 id="swap-title">Що замінити у фокусі?</h2>
+    <h2 id="swap-title">Що замінити в «Just do it»?</h2>
     <p class="hint" id="swap-text"></p>
     <div id="swap-list" class="picks-list"></div>
     <button type="button" class="btn plain" data-close>Скасувати</button>
