@@ -6,6 +6,7 @@
   const PLACES = ['focus', 'next', 'wait', 'done'];
   const COLORS = ['sky', 'pink', 'lime', 'orange', 'violet', 'mint', 'yellow'];
   const COLOR_NAMES = { sky: 'Блакитний', pink: 'Рожевий', lime: 'Салатовий', orange: 'Помаранчевий', violet: 'Бузковий', mint: 'М\'ятний', yellow: 'Жовтий' };
+  const isCustom = (c) => typeof c === 'string' && /^#[0-9a-f]{6}$/.test(c);
   const PLAN_KEY = 'fokus.plan';
   const $ = (id) => document.getElementById(id);
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -29,7 +30,7 @@
     };
     const projects = raw.projects
       .filter((p) => p && typeof p.name === 'string' && p.name.trim())
-      .map((p, i) => ({ id: id(p.id), name: p.name.trim().slice(0, 60), color: COLORS.includes(p.color) ? p.color : '', about: typeof p.about === 'string' ? p.about.slice(0, 1000) : '', pos: num(p.pos, i), at: num(p.at, 0), dirty: !!p.dirty }));
+      .map((p, i) => ({ id: id(p.id), name: p.name.trim().slice(0, 60), color: COLORS.includes(p.color) || isCustom(p.color) ? p.color : '', about: typeof p.about === 'string' ? p.about.slice(0, 1000) : '', pos: num(p.pos, i), at: num(p.at, 0), dirty: !!p.dirty }));
     const known = new Set(projects.map((p) => p.id));
     const tasks = raw.tasks
       .filter((t) => t && typeof t.text === 'string' && t.text.trim())
@@ -206,6 +207,18 @@
   }
 
   // ---------- Малювання ----------
+  // Текст на своєму кольорі темний або білий, залежно від того, що краще читається.
+  function inkOn(color) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    return (light + 0.05) / 0.05 > 1.05 / (light + 0.05) ? '#000000' : '#ffffff';
+  }
+  function paint(el, color) {
+    const own = isCustom(color);
+    el.dataset.color = own ? 'custom' : color;
+    if (own) { el.style.setProperty('--c', color); el.style.setProperty('--oc', inkOn(color)); }
+    else { el.style.removeProperty('--c'); el.style.removeProperty('--oc'); }
+  }
   function h(tag, attrs, ...kids) {
     const el = document.createElement(tag);
     if (tag === 'button') el.type = 'button';
@@ -213,6 +226,7 @@
       if (k === 'onclick') el.addEventListener('click', v);
       else if (k === 'class') el.className = v;
       else if (k === 'disabled') el.disabled = v;
+      else if (k === 'data-color') paint(el, v);
       else el.setAttribute(k, v);
     }
     el.append(...kids.filter((x) => x !== null && x !== ''));
@@ -560,7 +574,7 @@
       : [h('div', { class: 'slot wide' }, 'Проєктів ще немає. Створи перший: назва, суть і колір.')]));
     if (view !== 'project') return;
     const p = data.projects.find((x) => x.id === opened);
-    $('project-head').dataset.color = p ? colorOf(p.id) : 'none';
+    paint($('project-head'), p ? colorOf(p.id) : 'none');
     $('project-name').textContent = p ? p.name : 'Проєкт не знайдено';
     $('project-about').textContent = p ? p.about || '' : '';
     $('project-about').hidden = !p || !p.about;
@@ -581,9 +595,32 @@
   }
   $('f-projects').addEventListener('change', () => { touched = true; });
 
+  // Готові кольори й палітра для свого.
+  function drawColors(color) {
+    chosen = color;
+    const any = h('input', { type: 'color', id: 'p-palette', 'aria-label': 'Свій колір з палітри' });
+    const box = h('label', { class: 'palette', title: 'Свій колір з палітри' }, any, h('span', { 'aria-hidden': 'true' }));
+    const own = (value) => { any.value = value; paint(box, value); box.classList.add('on'); };
+    const pick = () => {
+      chosen = any.value.toLowerCase();
+      own(chosen);
+      document.querySelectorAll('[name=color]').forEach((r) => { r.checked = false; });
+    };
+    any.addEventListener('input', pick);
+    any.addEventListener('change', pick);
+    if (isCustom(color)) own(color); else any.value = '#7c5cff';
+    $('p-colors').replaceChildren(...COLORS.map((c) => {
+      const input = h('input', { type: 'radio', name: 'color', value: c, 'aria-label': COLOR_NAMES[c] });
+      input.checked = c === color;
+      input.addEventListener('change', () => { chosen = c; box.classList.remove('on'); });
+      return h('label', { 'data-color': c, title: COLOR_NAMES[c] }, input, h('span', { 'aria-hidden': 'true' }));
+    }), box);
+  }
+
   // Вікно проєкту: назва, суть, колір.
   let project = '';
   let created = null;
+  let chosen = '';
   function openProject(id, then) {
     const p = id ? data.projects.find((x) => x.id === id) : null;
     project = p ? p.id : '';
@@ -591,12 +628,7 @@
     $('project-title').textContent = p ? 'Проєкт' : 'Новий проєкт';
     $('p-name').value = p ? p.name : '';
     $('p-about').value = p ? p.about || '' : '';
-    const color = p ? colorOf(p.id) : freeColor();
-    $('p-colors').replaceChildren(...COLORS.map((c) => {
-      const input = h('input', { type: 'radio', name: 'color', value: c, 'aria-label': COLOR_NAMES[c] });
-      input.checked = c === color;
-      return h('label', { 'data-color': c, title: COLOR_NAMES[c] }, input, h('span', { 'aria-hidden': 'true' }));
-    }));
+    drawColors(p ? colorOf(p.id) : freeColor());
     $('p-delete').hidden = !p;
     $('project-dialog').showModal();
     if (!p) $('p-name').focus();
@@ -606,7 +638,7 @@
     e.preventDefault();
     const name = $('p-name').value.trim();
     if (!name) { $('p-name').value = ''; $('p-name').focus(); return; }
-    const values = { name, about: $('p-about').value.trim(), color: document.querySelector('[name=color]:checked').value };
+    const values = { name, about: $('p-about').value.trim(), color: chosen };
     const p = data.projects.find((x) => x.id === project);
     const id = p ? p.id : uid();
     commit(() => {
