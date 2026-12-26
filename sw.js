@@ -1,7 +1,7 @@
 // Спершу мережа, щоб оновлення приходили одразу; без інтернету беремо збережену копію.
 // Після змін онови номер і тут, і в index.html (?v=).
-const CACHE = 'fokus-25';
-const FILES = ['./', 'index.html', 'styles.css?v=25', 'app.js?v=25', 'sync.js?v=25', 'words.js?v=25', 'manifest.webmanifest',
+const CACHE = 'fokus-26';
+const FILES = ['./', 'index.html', 'styles.css?v=26', 'app.js?v=26', 'sync.js?v=26', 'words.js?v=26', 'manifest.webmanifest',
   'fonts/onest-cyrillic.woff2', 'fonts/onest-latin.woff2', 'img/city-tall-dark.webp', 'img/city-wide-dark.webp', 'img/city-tall-light.webp', 'img/city-wide-light.webp', 'icons/logo-32.png', 'icons/logo-180.png', 'icons/logo-192.png', 'icons/logo-512.png'];
 
 self.addEventListener('install', (e) => {
