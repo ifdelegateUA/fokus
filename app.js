@@ -77,7 +77,7 @@
   }
 
   let data = load();
-  let filter = ''; // проєкт, обраний на вкладці «Усі задачі»
+  let filter = ''; // проєкт, обраний на вкладці «Tasks»
   let view = 'focus';
   let opened = ''; // проєкт, чию сторінку відкрито
   const current = () => (view === 'project' ? opened : view === 'all' ? filter : '');

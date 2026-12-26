@@ -511,6 +511,6 @@ body[data-view=tools] .quick{display:none}
 .link-edit{position:absolute;right:8px;top:50%;margin-top:-22px;width:44px;height:44px;border:0;border-radius:22px;background:transparent;color:var(--oc,#15151a);display:grid;place-items:center;padding:0}
 .link-edit svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 @media (max-width:760px){
-  .tabs{grid-template-columns:1.1fr 1fr 1.15fr .75fr 46px}
+  .tabs{grid-template-columns:1.1fr 1fr .85fr .85fr 46px}
   .tabs button{font-size:min(calc(14px*var(--size)),3.6vw)}
 }
