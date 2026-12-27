@@ -36,7 +36,7 @@
 .lp-repeat li{display:flex;justify-content:space-between;gap:16px;padding:18px 24px;border-radius:22px;background:var(--c);color:#15151a;font-weight:600}
 .lp-repeat span{font-weight:400}
 .lp-dawn{height:460px;background:linear-gradient(#0b0c14,#33335a 38%,#8f93bb 70%,#fff)}
-.lp-day{padding-top:20px;background:#fff url("img/city-wide-light.webp") center bottom/max(100%,1300px) auto no-repeat;color:#15151a}
+.lp-day{position:relative;margin-top:-1px;padding-top:21px;background:#fff url("img/city-wide-light.webp") center bottom/max(100%,1300px) auto no-repeat;color:#15151a}
 .lp-faq{display:grid;grid-template-columns:4fr 7fr;gap:80px;align-items:start}
 .lp-faq details+details{border-top:1px solid #b9c1d6}
 .lp-faq summary{display:flex;justify-content:space-between;gap:20px;padding:20px 0;list-style:none;font-size:19px;font-weight:600;color:inherit;cursor:pointer}
