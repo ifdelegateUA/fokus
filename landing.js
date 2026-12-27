@@ -1,17 +1,16 @@
 'use strict';
-// Нічне місто на сторінці до входу. Будинки щоразу однакові, бо числа беруться з постійного зерна.
+// Нічне місто на лендінгу. Будинки щоразу однакові, бо числа беруться з постійного зерна.
 (() => {
-  const canvas = document.getElementById('land-city');
   const LAYERS = [['#23243c', 0.5, 0], ['#191a2b', 0.36, 0.1], ['#0b0c14', 0.2, 0.26]]; // колір, висота, частка світлих вікон
-  let drawn = '';
+  const drawn = new WeakMap();
 
-  function draw() {
+  function draw(canvas) {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     const scale = Math.min(devicePixelRatio || 1, 2);
     const key = [width, height, scale].join();
-    if (!width || key === drawn) return;
-    drawn = key;
+    if (!width || key === drawn.get(canvas)) return;
+    drawn.set(canvas, key);
     canvas.width = width * scale;
     canvas.height = height * scale;
     const g = canvas.getContext('2d');
@@ -45,6 +44,7 @@
       }
     });
   }
-  // Спрацьовує і тоді, коли сторінку показано після виходу з акаунта.
-  new ResizeObserver(draw).observe(canvas);
+  // Спрацьовує і тоді, коли прихований екран щойно показано.
+  const watch = new ResizeObserver((list) => list.forEach((x) => draw(x.target)));
+  document.querySelectorAll('.lp-city').forEach((x) => watch.observe(x));
 })();

@@ -925,15 +925,24 @@
     }
   };
 
-  // Лендінг для нових людей. Хто відкрив іконку з екрана телефона або вже має тут задачі, одразу бачить вхід.
+  // До входу видно лендінг, а вхід спливає віконцем поверх нього. Хто відкрив іконку з екрана телефона
+  // або вже має тут задачі, бачить віконце одразу.
   let entering = location.hash === '#login';
-  const skipLanding = () => !!data.user || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const isRegular = () => !!data.user || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   document.querySelectorAll('[data-enter]').forEach((b) => b.addEventListener('click', () => {
     history.pushState(null, '', '#login');
     entering = true;
     showSync();
-    $('l-login').focus();
   }));
+  $('gate').addEventListener('close', () => {
+    $('login-error').hidden = true;
+    $('l-password').value = '';
+    if (!entering) return;
+    entering = false;
+    history.replaceState(null, '', location.pathname);
+  });
+  // Дотик повз віконце закриває його.
+  $('gate').addEventListener('pointerdown', (e) => { if (e.target === $('gate')) $('gate').close(); });
   addEventListener('popstate', () => {
     if (Sync.state().signedIn) return;
     entering = location.hash === '#login';
@@ -941,22 +950,25 @@
   });
   function showSync() {
     const s = Sync.state();
-    // До входу видно лише лендінг або логін і пароль. Самі дані в базі захищають її правила, а не цей екран.
+    // Самі дані в базі захищають її правила, а не цей екран.
     if (s.signedIn) {
       entering = false;
       if (location.hash === '#login') history.replaceState(null, '', location.pathname);
     }
-    const door = s.signedIn ? 'app' : entering || skipLanding() ? 'gate' : 'land';
-    if ($(door).hidden) {
-      ['app', 'gate', 'land'].forEach((id) => { $(id).hidden = id !== door; });
+    if ($(s.signedIn ? 'app' : 'land').hidden) {
+      $('app').hidden = !s.signedIn;
+      $('land').hidden = s.signedIn;
       window.scrollTo(0, 0);
       if (!s.signedIn) {
+        if (isRegular()) entering = true;
         document.querySelectorAll('dialog[open]').forEach((d) => d.close());
         $('toast').hidden = true;
         history.replaceState(null, '', location.pathname + (entering ? '#login' : ''));
         route();
       }
     }
+    if (entering && !$('gate').open) $('gate').showModal();
+    if (!entering && $('gate').open) $('gate').close();
     document.querySelectorAll('[data-sync-status]').forEach((el) => {
       el.textContent = s.signedIn ? s.name + (s.text === 'Синхронізовано' ? '' : ': ' + s.text.toLowerCase()) : s.text;
       el.title = s.signedIn ? s.text : '';
