@@ -20,7 +20,7 @@
 .lp-note{margin-top:16px;font-size:15px;color:#b3b3c6}
 .lp-phone{position:absolute;right:28px;top:128px;width:372px;border-radius:44px 44px 0 0;padding:10px 10px 0;background:#05060b;box-shadow:0 0 0 1px #34354d,0 0 140px 10px rgba(185,214,255,.2)}
 .lp-phone img{border-radius:35px 35px 0 0}
-.lp-why{padding:120px 0 110px;display:grid;gap:120px}
+.lp-why{padding:120px 0 55px;display:grid;gap:120px}
 .lp-row{display:grid;grid-template-columns:5fr 6fr;gap:80px;align-items:center}
 .lp-row p{margin-top:18px;max-width:30em;font-size:19px;color:#c3c3d3}
 .lp-row.flip{grid-template-columns:8fr 4fr;gap:64px}
@@ -35,8 +35,8 @@
 .lp-repeat{display:grid;gap:10px;margin:0;padding:0;list-style:none}
 .lp-repeat li{display:flex;justify-content:space-between;gap:16px;padding:18px 24px;border-radius:22px;background:var(--c);color:#15151a;font-weight:600}
 .lp-repeat span{font-weight:400}
-.lp-dawn{height:460px;background:linear-gradient(#0b0c14,#33335a 38%,#8f93bb 70%,#fff)}
-.lp-day{position:relative;margin-top:-1px;padding-top:21px;background:#fff url("img/city-wide-light.webp") center bottom/max(100%,1300px) auto no-repeat;color:#15151a}
+.lp-dawn{height:230px;background:linear-gradient(#0b0c14,#33335a 38%,#8f93bb 70%,#fff)}
+.lp-day{position:relative;margin-top:-1px;padding-top:11px;background:#fff url("img/city-wide-light.webp") center bottom/max(100%,1300px) auto no-repeat;color:#15151a}
 .lp-faq{display:grid;grid-template-columns:4fr 7fr;gap:80px;align-items:start}
 .lp-faq details+details{border-top:1px solid #b9c1d6}
 .lp-faq summary{display:flex;justify-content:space-between;gap:20px;padding:20px 0;list-style:none;font-size:19px;font-weight:600;color:inherit;cursor:pointer}
@@ -66,7 +66,7 @@
   .lp-hero .lp-btn{width:100%}
   .lp-phone{position:relative;right:auto;top:auto;width:300px;margin:44px auto 0;border-radius:38px 38px 0 0}
   .lp-phone img{border-radius:29px 29px 0 0}
-  .lp-why{padding:72px 0;gap:80px}
+  .lp-why{padding:72px 0 36px;gap:80px}
   .lp-row,.lp-row.flip,.lp-faq{grid-template-columns:minmax(0,1fr);gap:28px}
   .lp-row.flip>:first-child{order:0}
   .land h2{font-size:33px}
@@ -75,7 +75,7 @@
   .lp-screens{grid-template-columns:1fr 96px;gap:10px}
   .lp-screens img{border-radius:10px}
   .lp-screens img+img{border-radius:14px}
-  .lp-dawn{height:260px}
+  .lp-dawn{height:130px}
   .lp-end{padding:90px 0 calc(200px + env(safe-area-inset-bottom))}
   .lp-end h2{font-size:40px}
 }
