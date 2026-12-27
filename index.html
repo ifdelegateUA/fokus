@@ -9,15 +9,87 @@
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-title" content="Just do iT">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="favicon.ico?v=30" sizes="16x16 32x32 48x48">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/logo-192.png?v=30">
-<link rel="apple-touch-icon" href="icons/logo-180.png?v=30">
-<link rel="stylesheet" href="styles.css?v=30">
-<script src="words.js?v=30" defer></script>
-<script src="sync.js?v=30" defer></script>
-<script src="app.js?v=30" defer></script>
+<link rel="icon" href="favicon.ico?v=31" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/logo-192.png?v=31">
+<link rel="apple-touch-icon" href="icons/logo-180.png?v=31">
+<link rel="stylesheet" href="styles.css?v=31">
+<link rel="stylesheet" href="landing.css?v=31">
+<script src="words.js?v=31" defer></script>
+<script src="sync.js?v=31" defer></script>
+<script src="landing.js?v=31" defer></script>
+<script src="app.js?v=31" defer></script>
 </head>
 <body data-view="focus">
+<div class="land" id="land" hidden>
+  <header class="lp-sky">
+    <canvas id="land-city" aria-hidden="true"></canvas>
+    <div class="lp-wrap">
+      <div class="lp-nav">
+        <div class="lp-logo"><img src="icons/logo-192.png?v=31" width="36" height="36" alt="">Just do iT</div>
+        <button type="button" class="lp-btn small" data-enter>Увійти</button>
+      </div>
+      <div class="lp-hero">
+        <h1>Список справ, у&nbsp;якому світяться лише п’ять</h1>
+        <p class="lp-lead">Just do iT тримає перед очима до п’яти задач. Решта чекає в черзі, поки ти закінчиш ці.</p>
+        <button type="button" class="lp-btn" data-enter>Увійти</button>
+        <p class="lp-note">Працює в браузері на комп’ютері й телефоні</p>
+      </div>
+      <div class="lp-phone"><img src="img/land-phone.webp" width="780" height="1688" alt="Застосунок на телефоні: п’ять задач у фокусі"></div>
+    </div>
+  </header>
+  <main>
+    <section class="lp-why lp-wrap" aria-label="Переваги">
+      <div class="lp-row">
+        <div>
+          <h2>Записуй одним реченням</h2>
+          <p>Напиши справу так, як сказав би вголос. День, час і проєкт застосунок візьме з тексту сам.</p>
+        </div>
+        <div>
+          <div class="lp-typed">Рахунок завтра 15:00 #Документи</div>
+          <div class="lp-parts"><span class="plain-part">Рахунок</span><span data-color="sky">завтра</span><span data-color="mint">15:00</span><span data-color="yellow">Документи</span></div>
+        </div>
+      </div>
+      <div class="lp-row flip">
+        <div>
+          <h2>Почни на комп’ютері, закрий з телефона</h2>
+          <p>Задачі однакові на всіх твоїх пристроях. Без інтернету теж працює, а зміни надішлються пізніше.</p>
+        </div>
+        <div class="lp-screens">
+          <img src="img/land-desk.webp" width="1500" height="938" loading="lazy" alt="Застосунок на комп’ютері">
+          <img src="img/land-list.webp" width="420" height="909" loading="lazy" alt="Список задач на телефоні">
+        </div>
+      </div>
+      <div class="lp-row">
+        <div>
+          <h2>Регулярне повертається саме</h2>
+          <p>Постав повторення один раз. Закриєш задачу, і наступна з’явиться у свій день.</p>
+        </div>
+        <ul class="lp-repeat">
+          <li data-color="mint">Зустріч із командою <span>щосереди</span></li>
+          <li data-color="yellow">Звіт за тиждень <span>щоп’ятниці</span></li>
+          <li data-color="lime">Оплатити інтернет <span>щомісяця</span></li>
+        </ul>
+      </div>
+    </section>
+    <div class="lp-dawn"></div>
+    <div class="lp-day">
+      <section class="lp-faq lp-wrap">
+        <h2>Перед тим як почати</h2>
+        <div>
+          <details open><summary>Чому лише п’ять справ?</summary><p>П’ять справ видно одразу, без гортання. Решта чекає в черзі й нікуди не зникає. Закінчиш одну, візьмеш наступну.</p></details>
+          <details><summary>Чи треба щось встановлювати?</summary><p>Ні, Just do iT працює в браузері. На iPhone можна додати іконку на початковий екран і відкривати його як застосунок.</p></details>
+          <details><summary>Що буде без інтернету?</summary><p>Задачі відкриваються й додаються як завжди. Зміни надішлються, коли з’явиться зв’язок.</p></details>
+          <details><summary>Хто бачить мої задачі?</summary><p>Інші користувачі їх не бачать. Кожен акаунт має доступ лише до своїх записів.</p></details>
+        </div>
+      </section>
+      <section class="lp-end lp-wrap">
+        <h2>Обери п’ять справ на сьогодні</h2>
+        <button type="button" class="lp-btn dark" data-enter>Увійти</button>
+      </section>
+    </div>
+  </main>
+</div>
+
 <main class="gate" id="gate" hidden>
   <form id="login">
     <h1>Just do iT</h1>

@@ -925,16 +925,35 @@
     }
   };
 
+  // Лендінг для нових людей. Хто відкрив іконку з екрана телефона або вже має тут задачі, одразу бачить вхід.
+  let entering = location.hash === '#login';
+  const skipLanding = () => !!data.user || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  document.querySelectorAll('[data-enter]').forEach((b) => b.addEventListener('click', () => {
+    history.pushState(null, '', '#login');
+    entering = true;
+    showSync();
+    $('l-login').focus();
+  }));
+  addEventListener('popstate', () => {
+    if (Sync.state().signedIn) return;
+    entering = location.hash === '#login';
+    showSync();
+  });
   function showSync() {
     const s = Sync.state();
-    // До входу видно лише логін і пароль. Самі дані в базі захищають її правила, а не цей екран.
-    if ($('app').hidden === s.signedIn || $('gate').hidden !== s.signedIn) {
-      $('gate').hidden = s.signedIn;
-      $('app').hidden = !s.signedIn;
+    // До входу видно лише лендінг або логін і пароль. Самі дані в базі захищають її правила, а не цей екран.
+    if (s.signedIn) {
+      entering = false;
+      if (location.hash === '#login') history.replaceState(null, '', location.pathname);
+    }
+    const door = s.signedIn ? 'app' : entering || skipLanding() ? 'gate' : 'land';
+    if ($(door).hidden) {
+      ['app', 'gate', 'land'].forEach((id) => { $(id).hidden = id !== door; });
+      window.scrollTo(0, 0);
       if (!s.signedIn) {
         document.querySelectorAll('dialog[open]').forEach((d) => d.close());
         $('toast').hidden = true;
-        history.replaceState(null, '', location.pathname);
+        history.replaceState(null, '', location.pathname + (entering ? '#login' : ''));
         route();
       }
     }
