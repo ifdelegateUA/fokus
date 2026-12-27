@@ -927,7 +927,10 @@
 
   // До входу видно лендінг, а вхід спливає віконцем поверх нього. Хто відкрив іконку з екрана телефона
   // або вже має тут задачі, бачить віконце одразу.
-  let entering = location.hash === '#login';
+  // Посилання-запрошення #join=код відкриває в тому самому віконці реєстрацію.
+  const inviteIn = () => (/^#join=([\w-]+)$/.exec(location.hash) || ['', ''])[1];
+  let invite = inviteIn();
+  let entering = !!invite || location.hash === '#login';
   const isRegular = () => !!data.user || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   document.querySelectorAll('[data-enter]').forEach((b) => b.addEventListener('click', () => {
     history.pushState(null, '', '#login');
@@ -937,15 +940,19 @@
   $('gate').addEventListener('close', () => {
     $('login-error').hidden = true;
     $('l-password').value = '';
+    $('join-error').hidden = true;
+    $('j-password').value = '';
     if (!entering) return;
     entering = false;
+    invite = '';
     history.replaceState(null, '', location.pathname);
   });
   // Дотик повз віконце закриває його.
   $('gate').addEventListener('pointerdown', (e) => { if (e.target === $('gate')) $('gate').close(); });
   addEventListener('popstate', () => {
-    if (Sync.state().signedIn) return;
-    entering = location.hash === '#login';
+    invite = inviteIn();
+    if (Sync.state().signedIn && !invite) return;
+    entering = !!invite || location.hash === '#login';
     showSync();
   });
   function showSync() {
@@ -953,7 +960,9 @@
     // Самі дані в базі захищають її правила, а не цей екран.
     if (s.signedIn) {
       entering = false;
-      if (location.hash === '#login') history.replaceState(null, '', location.pathname);
+      if (location.hash === '#login' || inviteIn()) history.replaceState(null, '', location.pathname);
+      if (invite) toast('Ти вже маєш акаунт. Це посилання для того, кого запрошуєш.');
+      invite = '';
     }
     if ($(s.signedIn ? 'app' : 'land').hidden) {
       $('app').hidden = !s.signedIn;
@@ -963,11 +972,18 @@
         if (isRegular()) entering = true;
         document.querySelectorAll('dialog[open]').forEach((d) => d.close());
         $('toast').hidden = true;
-        history.replaceState(null, '', location.pathname + (entering ? '#login' : ''));
+        history.replaceState(null, '', location.pathname + (invite ? '#join=' + invite : entering ? '#login' : ''));
         route();
       }
     }
-    if (entering && !$('gate').open) $('gate').showModal();
+    const joining = !!invite;
+    $('login').hidden = joining;
+    $('join').hidden = !joining;
+    $('gate').setAttribute('aria-labelledby', joining ? 'join-title' : 'gate-title');
+    if (entering && !$('gate').open) {
+      $('gate').showModal();
+      if (joining) $('j-login').focus();
+    }
     if (!entering && $('gate').open) $('gate').close();
     document.querySelectorAll('[data-sync-status]').forEach((el) => {
       el.textContent = s.signedIn ? s.name + (s.text === 'Синхронізовано' ? '' : ': ' + s.text.toLowerCase()) : s.text;
@@ -987,6 +1003,34 @@
     $('login-error').textContent = error;
     $('login-error').hidden = !error;
     if (error) { $('l-password').focus(); return; }
+    render();
+    window.scrollTo(0, 0);
+  });
+  $('join').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = $('j-login').value.trim();
+    const password = $('j-password').value;
+    $('join-go').disabled = true;
+    let error = await Sync.join(invite, name, password);
+    if (error) {
+      $('join-go').disabled = false;
+      $('join-error').textContent = error;
+      $('join-error').hidden = false;
+      return;
+    }
+    // Акаунт уже є, запрошення використане. Далі звичайний вхід.
+    invite = '';
+    history.replaceState(null, '', location.pathname + '#login');
+    error = await Sync.login(name, password);
+    $('join-go').disabled = false;
+    $('j-password').value = '';
+    showSync();
+    if (error) {
+      $('l-login').value = name;
+      $('login-error').textContent = 'Акаунт створено, але увійти не вдалося. ' + error;
+      $('login-error').hidden = false;
+      return;
+    }
     render();
     window.scrollTo(0, 0);
   });

@@ -152,6 +152,23 @@ const Sync = (() => {
     run();
     return '';
   }
+  // Реєстрація лише за одноразовим запрошенням: його перевіряє функція join у Supabase.
+  async function join(code, name, password) {
+    if (store.user) return 'На цьому пристрої є задачі іншого акаунта. Відкрий посилання на своєму.';
+    try {
+      const res = await request('/functions/v1/join', { method: 'POST', body: JSON.stringify({ code, login: name.toLowerCase(), password }) });
+      if (!res.ok) {
+        const { error } = await res.json().catch(() => ({}));
+        return {
+          invite: 'Це запрошення вже використане або застаріле. Попроси нове посилання.',
+          login: 'Логін: від 3 до 30 латинських літер, цифр, «-» або «_».',
+          password: 'Пароль закороткий або надто простий. Потрібно від 8 символів.',
+          taken: 'Такий логін уже є. Обери інший.'
+        }[error] || 'Не вдалося створити акаунт. Спробуй ще раз.';
+      }
+    } catch { return 'Немає зв\'язку із сервером. Перевір інтернет.'; }
+    return '';
+  }
   async function rename(name) {
     try {
       const res = await request('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ data: { fokus_name: name } }) }, await token());
@@ -199,5 +216,5 @@ const Sync = (() => {
     document.addEventListener('visibilitychange', run);
     setInterval(() => { if (!document.hidden) run(); }, 30000);
   }
-  return { start, run, soon, login, rename, logout, state };
+  return { start, run, soon, login, join, rename, logout, state };
 })();
