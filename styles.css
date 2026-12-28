@@ -509,3 +509,5 @@ body[data-view=tools] .quick{display:none}
   .tabs{grid-template-columns:1.1fr 1fr .85fr .85fr 46px}
   .tabs button{font-size:min(calc(14px*var(--size)),3.6vw)}
 }
+.new-password{display:flex;align-items:flex-end;gap:8px}
+.new-password .field{flex:1}

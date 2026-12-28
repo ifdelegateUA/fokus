@@ -100,3 +100,6 @@ body:has(.gate[open]){overflow:hidden}
   .gate form{gap:12px;padding:26px 24px 24px}
   .gate h2{font-size:28px}
 }
+.gate-link{align-self:center;min-height:44px;margin:-6px 0 -14px;border:0;background:transparent;padding:0 12px;color:#c3c3d3;font-size:15px}
+.gate-link:hover{color:#fff}
+.gate .field input[readonly]{color:#c3c3d3}

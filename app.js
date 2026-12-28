@@ -930,7 +930,8 @@
   // Посилання-запрошення #join=код відкриває в тому самому віконці реєстрацію.
   const inviteIn = () => (/^#join=([\w-]+)$/.exec(location.hash) || ['', ''])[1];
   let invite = inviteIn();
-  let entering = !!invite || location.hash === '#login';
+  let forgetting = false;
+  let entering = !!invite || !!Sync.state().recovery || Sync.state().badLink || location.hash === '#login';
   const isRegular = () => !!data.user || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   document.querySelectorAll('[data-enter]').forEach((b) => b.addEventListener('click', () => {
     history.pushState(null, '', '#login');
@@ -942,6 +943,10 @@
     $('l-password').value = '';
     $('join-error').hidden = true;
     $('j-password').value = '';
+    $('n-password').value = '';
+    $('reset-error').hidden = true;
+    forgetting = false;
+    Sync.dropLink();
     if (!entering) return;
     entering = false;
     invite = '';
@@ -952,13 +957,14 @@
   addEventListener('popstate', () => {
     invite = inviteIn();
     if (Sync.state().signedIn && !invite) return;
-    entering = !!invite || location.hash === '#login';
+    entering = !!invite || !!Sync.state().recovery || location.hash === '#login';
     showSync();
   });
   function showSync() {
     const s = Sync.state();
     // Самі дані в базі захищають її правила, а не цей екран.
-    if (s.signedIn) {
+    if (s.signedIn && !s.recovery) {
+      Sync.dropLink();
       entering = false;
       if (location.hash === '#login' || inviteIn()) history.replaceState(null, '', location.pathname);
       if (invite) toast('Ти вже маєш акаунт. Це посилання для того, кого запрошуєш.');
@@ -977,12 +983,18 @@
       }
     }
     const joining = !!invite;
-    $('login').hidden = joining;
-    $('join').hidden = !joining;
-    $('gate').setAttribute('aria-labelledby', joining ? 'join-title' : 'gate-title');
+    const form = s.recovery ? 'reset' : joining ? 'join' : forgetting ? 'forgot' : 'login';
+    ['login', 'join', 'forgot', 'reset'].forEach((id) => { $(id).hidden = id !== form; });
+    $('gate').setAttribute('aria-labelledby', form === 'login' ? 'gate-title' : form + '-title');
+    if (s.recovery) $('n-login').value = s.recovery.email;
     if (entering && !$('gate').open) {
       $('gate').showModal();
-      if (joining) $('j-login').focus();
+      if (form === 'join') $('j-login').focus();
+      if (form === 'reset') $('n-password').focus();
+      if (form === 'login' && s.badLink) {
+        $('login-error').textContent = 'Посилання з листа вже використане або застаріле. Натисни «Забув пароль?», щоб отримати нове.';
+        $('login-error').hidden = false;
+      }
     }
     if (!entering && $('gate').open) $('gate').close();
     document.querySelectorAll('[data-sync-status]').forEach((el) => {
@@ -992,6 +1004,7 @@
       if (el.classList.contains('sync-line')) el.hidden = s.text === 'Синхронізовано' || s.text === 'Синхронізую…';
     });
     $('account-text').textContent = 'Логін: ' + s.email.replace('@ifdelegateua.github.io', '') + '. ' + s.text + '.';
+    $('p-login').value = s.email;
     if (document.activeElement !== $('a-name')) $('a-name').value = s.name;
   }
   $('login').addEventListener('submit', async (e) => {
@@ -1005,6 +1018,52 @@
     if (error) { $('l-password').focus(); return; }
     render();
     window.scrollTo(0, 0);
+  });
+  const FORGOT = 'Надішлемо на пошту посилання, за яким можна задати новий пароль.';
+  $('to-forgot').addEventListener('click', () => {
+    forgetting = true;
+    $('r-login').value = $('l-login').value;
+    $('forgot-hint').textContent = FORGOT;
+    $('forgot-error').hidden = true;
+    showSync();
+    $('r-login').focus();
+  });
+  $('to-login').addEventListener('click', () => {
+    forgetting = false;
+    $('login-error').hidden = true;
+    showSync();
+    $('l-login').focus();
+  });
+  $('forgot').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('forgot-go').disabled = true;
+    const error = await Sync.forgot($('r-login').value.trim());
+    $('forgot-go').disabled = false;
+    $('forgot-error').textContent = error;
+    $('forgot-error').hidden = !error;
+    $('forgot-hint').textContent = error ? FORGOT : 'Якщо такий акаунт є, лист уже в дорозі. Перевір також «Спам» і відкрий посилання з листа.';
+  });
+  $('reset').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('reset-go').disabled = true;
+    const error = await Sync.setPassword($('n-password').value);
+    $('reset-go').disabled = false;
+    $('reset-error').textContent = error;
+    $('reset-error').hidden = !error;
+    if (error) return;
+    showSync();
+    render();
+    window.scrollTo(0, 0);
+    toast('Новий пароль збережено.');
+  });
+  $('new-password').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('p-go').disabled = true;
+    const error = await Sync.setPassword($('p-password').value);
+    $('p-go').disabled = false;
+    if (!error) $('p-password').value = '';
+    $('p-text').textContent = error || 'Пароль змінено. На інших пристроях увійди з новим.';
+    $('p-text').hidden = false;
   });
   $('join').addEventListener('submit', async (e) => {
     e.preventDefault();

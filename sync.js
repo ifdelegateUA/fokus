@@ -13,6 +13,21 @@ const Sync = (() => {
   let timer = 0;
 
   class AuthError extends Error {}
+  // Лист для зміни пароля повертає сюди з ключами в адресі. Одразу прибираємо їх з адреси й історії.
+  let recovery = null;
+  let badLink = false;
+  (() => {
+    const q = new URLSearchParams(location.hash.slice(1));
+    if (q.get('type') === 'recovery' && q.get('access_token')) {
+      recovery = { access: q.get('access_token'), refresh: q.get('refresh_token'), life: Number(q.get('expires_in')) || 3600, email: '' };
+      try {
+        const part = recovery.access.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        recovery.email = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(part), (c) => c.charCodeAt(0)))).email || '';
+      } catch { /* логін потрібен лише для показу */ }
+    } else if (q.get('error_code')) badLink = true;
+    else return;
+    history.replaceState(null, '', location.pathname);
+  })();
   const getSession = () => { try { return JSON.parse(localStorage.getItem(SESSION)); } catch { return null; } };
   const setSession = (s) => { if (s) localStorage.setItem(SESSION, JSON.stringify(s)); else localStorage.removeItem(SESSION); };
   const request = (path, options = {}, token) => fetch(URL_ + path, {
@@ -169,6 +184,37 @@ const Sync = (() => {
     } catch { return 'Немає зв\'язку із сервером. Перевір інтернет.'; }
     return '';
   }
+  // Лист дійде лише на справжню пошту. Чи є такий акаунт, сервер навмисно не каже.
+  async function forgot(name) {
+    if (!name.includes('@')) return 'Цей логін без пошти, тож листа надіслати нікуди. Змінити пароль можна в «Налаштуваннях» там, де ти вже увійшов.';
+    try {
+      const res = await request('/auth/v1/recover?redirect_to=' + encodeURIComponent(location.origin + location.pathname), { method: 'POST', body: JSON.stringify({ email: name }) });
+      if (res.status === 429) return 'Лист уже надсилали нещодавно. Перевір пошту або спробуй за годину.';
+      return res.ok ? '' : 'Не вдалося надіслати лист. Спробуй пізніше.';
+    } catch { return 'Немає зв\'язку із сервером. Перевір інтернет.'; }
+  }
+  // Після зміни пароля Supabase завершує вхід на інших пристроях. Задачі там лишаються.
+  async function setPassword(password) {
+    const link = recovery;
+    try {
+      const res = await request('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password }) }, link ? link.access : await token());
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (body.error_code === 'same_password') return 'Це твій теперішній пароль. Обери інший або просто увійди з ним.';
+        if (body.error_code === 'weak_password') return 'Пароль закороткий або надто простий. Потрібно від 8 символів.';
+        if (res.status === 429) return 'Забагато спроб. Зачекай кілька хвилин.';
+        if (link && (res.status === 401 || res.status === 403)) return 'Посилання застаріло. Закрий віконце й попроси новий лист.';
+        return 'Не вдалося змінити пароль. Спробуй ще раз.';
+      }
+      if (!link) return '';
+      recovery = null;
+      if (store.user && store.user !== body.id) return 'Пароль змінено, але на цьому пристрої є задачі іншого акаунта. Увійди на своєму.';
+      const next = toSession({ access_token: link.access, refresh_token: link.refresh, expires_in: link.life, user: body });
+      await locked(async () => setSession(next));
+    } catch (e) { return e instanceof AuthError ? 'Вхід завершено. Увійди знову.' : 'Немає зв\'язку із сервером. Перевір інтернет.'; }
+    run();
+    return '';
+  }
   async function rename(name) {
     try {
       const res = await request('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ data: { fokus_name: name } }) }, await token());
@@ -202,7 +248,7 @@ const Sync = (() => {
       : status === 'offline' ? 'Немає зв\'язку' + tail
         : status === 'error' ? 'Помилка синхронізації' + tail
           : status === 'ok' && !waiting ? 'Синхронізовано' : 'Синхронізую…';
-    return { signedIn: !!s, email: s ? s.email : '', name: s ? s.name || '' : '', text };
+    return { signedIn: !!s, recovery, badLink, email: s ? s.email : '', name: s ? s.name || '' : '', text };
   }
 
   function start(theStore, onChange) {
@@ -216,5 +262,6 @@ const Sync = (() => {
     document.addEventListener('visibilitychange', run);
     setInterval(() => { if (!document.hidden) run(); }, 30000);
   }
-  return { start, run, soon, login, join, rename, logout, state };
+  const dropLink = () => { recovery = null; badLink = false; };
+  return { start, run, soon, login, join, forgot, setPassword, dropLink, rename, logout, state };
 })();
