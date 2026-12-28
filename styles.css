@@ -344,7 +344,7 @@ dialog .plan-row:has(:checked),dialog .plan-row.pick{background:var(--c)}
 .weekdays span{height:46px;border-radius:15px}
 
 /* Списки на телефоні: задача в один рядок, дії під свайпом вліво */
-.gear,.item .short{display:none}
+.item .short{display:none}
 @media (max-width:760px){
   body[data-view=all] .head.for-all{display:none!important}
   .all-section{gap:8px}
@@ -352,9 +352,9 @@ dialog .plan-row:has(:checked),dialog .plan-row.pick{background:var(--c)}
   .chips button{min-height:38px;padding:0 13px;font-size:calc(14.5px*var(--size))}
   .search-row{display:flex;align-items:center;gap:4px}
   .search{flex:1;min-width:0;height:42px;border:0;background:var(--panel);padding:0 18px}
-  body[data-view=all] .gear{display:grid}
-  .gear{flex:none;place-items:center;width:44px;height:44px;border:0;border-radius:22px;background:transparent;color:var(--muted);padding:0}
-  .gear svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+  .tabs .gear{display:grid;place-items:center;width:46px;padding:0;background:var(--bar-on)}
+  .gear svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.6}
+  .gear path{stroke-width:3.4}
   .columns,.stack{gap:8px}
   .columns .panel{border-radius:20px;padding:4px 14px}
   .columns .panel>h3{font-size:calc(14px*var(--size));color:var(--muted);line-height:36px}
@@ -506,8 +506,12 @@ body[data-view=tools] .quick{display:none}
 .link-edit{position:absolute;right:8px;top:50%;margin-top:-22px;width:44px;height:44px;border:0;border-radius:22px;background:transparent;color:var(--oc,#15151a);display:grid;place-items:center;padding:0}
 .link-edit svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 @media (max-width:760px){
-  .tabs{grid-template-columns:1.1fr 1fr .85fr .85fr 46px}
-  .tabs button{font-size:min(calc(14px*var(--size)),3.6vw)}
+  .tabs{grid-template-columns:auto auto auto auto 46px 46px;justify-content:space-between;gap:3px}
+  .tabs button{padding:0 min(8px,1.6vw);font-size:min(calc(14px*var(--size)),3.5vw)}
 }
 .new-password{display:flex;align-items:flex-end;gap:8px}
 .new-password .field{flex:1}
+@media(max-width:350px){
+  .tabs{gap:1px}
+  .tabs button{padding:0 2px}
+}
