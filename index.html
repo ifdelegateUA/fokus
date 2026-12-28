@@ -9,15 +9,16 @@
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-title" content="Just do iT">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="favicon.ico?v=36" sizes="16x16 32x32 48x48">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/logo-192.png?v=36">
-<link rel="apple-touch-icon" href="icons/logo-180.png?v=36">
-<link rel="stylesheet" href="styles.css?v=36">
-<link rel="stylesheet" href="landing.css?v=36">
-<script src="words.js?v=36" defer></script>
-<script src="sync.js?v=36" defer></script>
-<script src="landing.js?v=36" defer></script>
-<script src="app.js?v=36" defer></script>
+<link rel="icon" href="favicon.ico?v=37" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/logo-192.png?v=37">
+<link rel="apple-touch-icon" href="icons/logo-180.png?v=37">
+<script src="theme.js?v=37"></script>
+<link rel="stylesheet" href="styles.css?v=37">
+<link rel="stylesheet" href="landing.css?v=37">
+<script src="words.js?v=37" defer></script>
+<script src="sync.js?v=37" defer></script>
+<script src="landing.js?v=37" defer></script>
+<script src="app.js?v=37" defer></script>
 </head>
 <body data-view="focus">
 <div class="land" id="land" hidden>
@@ -25,7 +26,7 @@
     <canvas class="lp-city" aria-hidden="true"></canvas>
     <div class="lp-wrap">
       <div class="lp-nav">
-        <div class="lp-logo"><img src="icons/logo-192.png?v=36" width="36" height="36" alt="">Just do iT</div>
+        <div class="lp-logo"><img src="icons/logo-192.png?v=37" width="36" height="36" alt="">Just do iT</div>
         <button type="button" class="lp-btn small" data-enter>Увійти</button>
       </div>
       <div class="lp-hero">
@@ -366,6 +367,13 @@
         <button type="button" class="btn plain" id="logout">Вийти</button>
       </div>
     </div>
+    <fieldset id="themes">
+      <legend><h3>Тема</h3></legend>
+      <div class="picks themes">
+        <label><input type="radio" name="theme" value="light"><span>Світла</span></label>
+        <label><input type="radio" name="theme" value="dark"><span>Темна</span></label>
+      </div>
+    </fieldset>
     <fieldset id="sizes">
       <legend><h3>Розмір тексту</h3></legend>
       <div class="picks sizes">
@@ -374,7 +382,7 @@
         <label><input type="radio" name="size" value="large" aria-label="Великий"><span aria-hidden="true">Аа</span></label>
         <label><input type="radio" name="size" value="huge" aria-label="Дуже великий"><span aria-hidden="true">Аа</span></label>
       </div>
-      <p class="hint">Діє лише на цьому пристрої.</p>
+      <p class="hint">Тема й розмір діють лише на цьому пристрої.</p>
     </fieldset>
     <details>
       <summary>Резервна копія</summary>

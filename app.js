@@ -1105,6 +1105,10 @@
     if (error) { $('settings-dialog').close(); toast(error); }
   });
 
+  // ---------- Тема ----------
+  $('themes').addEventListener('change', (e) => Theme.choose(e.target.value));
+  Theme.apply();
+
   // ---------- Розмір тексту ----------
   // Окремо для кожного пристрою: на телефоні й комп'ютері зручно по-різному.
   const SIZE_KEY = 'fokus.size';
