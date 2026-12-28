@@ -222,7 +222,7 @@ details .hint{margin:0 0 12px}
   .toast{bottom:calc(94px + env(safe-area-inset-bottom))}
 }
 /* iPhone сам збільшує сторінку, якщо текст у полі менший за 16px. */
-:root[data-size=small] :is(input,textarea,select){font-size:16px!important}
+:root[data-size=small] :is(input,textarea,select,[contenteditable]){font-size:16px!important}
 .head{flex-wrap:wrap}
 .sizes{grid-template-columns:repeat(4,minmax(0,1fr))}
 .sizes span{height:58px;border-radius:18px;font-weight:600}
@@ -448,7 +448,7 @@ dialog #f-note{min-height:0;max-height:26vh;padding:10px 14px;line-height:1.4}
 #task-form .actions .btn{min-height:46px;padding:0 16px}
 @media (max-width:760px){
   /* По центру видимої частини екрана: --kb це висота клавіатури, --vt зсув, їх задає скрипт. */
-  :is(#task-dialog,#link-dialog){--t:max(var(--vt,0px),env(safe-area-inset-top));--b:max(var(--kb,0px),env(safe-area-inset-bottom));inset:var(--t) 0 var(--b);margin:auto;border-radius:26px;max-height:calc(100% - var(--t) - var(--b) - 16px)}
+  :is(#task-dialog,#link-dialog,#note-dialog){--t:max(var(--vt,0px),env(safe-area-inset-top));--b:max(var(--kb,0px),env(safe-area-inset-bottom));inset:var(--t) 0 var(--b);margin:auto;border-radius:26px;max-height:calc(100% - var(--t) - var(--b) - 16px)}
   .when .field{position:relative;height:44px;gap:0}
   .when .cap{position:absolute;opacity:0;pointer-events:none}
   #task-form .when :is(input,select){position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
@@ -506,7 +506,7 @@ body[data-view=tools] .quick{display:none}
 .link-edit{position:absolute;right:8px;top:50%;margin-top:-22px;width:44px;height:44px;border:0;border-radius:22px;background:transparent;color:var(--oc,#15151a);display:grid;place-items:center;padding:0}
 .link-edit svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 @media (max-width:760px){
-  .tabs{grid-template-columns:auto auto auto auto 46px 46px;justify-content:space-between;gap:3px}
+  .tabs{grid-template-columns:repeat(5,auto) 46px 46px;justify-content:space-between;gap:3px}
   .tabs button{padding:0 min(8px,1.6vw);font-size:min(calc(14px*var(--size)),3.5vw)}
 }
 .new-password{display:flex;align-items:flex-end;gap:8px}
@@ -514,4 +514,42 @@ body[data-view=tools] .quick{display:none}
 @media(max-width:350px){
   .tabs{gap:1px}
   .tabs button{padding:0 2px}
+}
+
+/* Notes: плитки нотаток і вікно з редактором */
+.notes-section{display:none;flex-direction:column;gap:14px}
+body[data-view=notes] .notes-section{display:flex}
+body[data-view=notes] .quick{display:none}
+.note-card{background:color-mix(in srgb,var(--panel) 84%,transparent);color:var(--ink)}
+.note-card .t{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note-card .about{color:var(--muted);-webkit-line-clamp:2}
+#note-dialog{width:min(720px,calc(100vw - 20px))}
+#note-form{display:flex;flex-direction:column;gap:10px;height:min(680px,calc(100dvh - 24px));padding:14px 18px 18px}
+#n-title{flex:none;height:46px;border:0;border-radius:16px;background:var(--fill);padding:0 14px;font-size:calc(17px*var(--size));font-weight:600;outline:0}
+#n-title:focus,#n-body:focus{background:var(--fill-on)}
+#n-body{flex:1;min-height:60px;overflow-y:auto;overscroll-behavior:contain;border-radius:16px;background:var(--fill);padding:12px 14px;outline:0;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+#n-body.blank::before{content:attr(data-placeholder);float:left;height:0;color:var(--muted);pointer-events:none}
+#n-body b{font-weight:700}
+.note-tools{flex:none;display:flex;gap:2px;max-width:400px}
+.note-tools button{flex:1 1 0;min-width:0;height:42px;border:0;border-radius:14px;background:transparent;padding:0;display:grid;place-items:center;font-size:calc(17px*var(--size))}
+.note-tools button[aria-pressed=true]{background:var(--fill-on)}
+#n-colors{flex:6 1 0;display:flex;gap:2px;min-width:0}
+/* Кольори тексту: у темній темі світліші, щоб читалися. Коди ті самі, що в notes.js. */
+:root{--t-red:#b3261e;--t-orange:#964600;--t-green:#1a6e34;--t-blue:#1d4fd7;--t-violet:#6b2fc9}
+:root[data-theme=dark]{--t-red:#ff9c8f;--t-orange:#ffb868;--t-green:#7fdc97;--t-blue:#9dc0ff;--t-violet:#cfb0ff}
+[data-ink=""],font[color="#010101"]{color:var(--ink)}
+[data-ink=red],font[color="#b3261e"]{color:var(--t-red)}
+[data-ink=orange],font[color="#964600"]{color:var(--t-orange)}
+[data-ink=green],font[color="#1a6e34"]{color:var(--t-green)}
+[data-ink=blue],font[color="#1d4fd7"]{color:var(--t-blue)}
+[data-ink=violet],font[color="#6b2fc9"]{color:var(--t-violet)}
+.ink-dot::before{content:"";width:20px;height:20px;border-radius:10px;background:currentColor}
+@media (max-width:760px){
+  #note-form{height:calc(100dvh - var(--t) - var(--b) - 16px)}
+  .tabs{gap:2px}
+  .tabs button{padding:0 min(5px,1vw);font-size:min(calc(14px*var(--size)),3.3vw)}
+}
+@media (max-width:374px){
+  .tabs{grid-template-columns:repeat(5,auto) 38px 38px;align-items:center}
+  .tabs :is(.gear,.plus){width:38px;height:38px}
 }

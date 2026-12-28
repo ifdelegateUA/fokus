@@ -1,5 +1,5 @@
 'use strict';
-/* global Sync, Words */
+/* global Notes, Sync, Theme, Words */
 (() => {
   const FOCUS_LIMIT = 5;
   const KEY = 'fokus.v1';
@@ -13,8 +13,8 @@
 
   // ---------- Дані ----------
   // at: коли змінено; dirty: зміну ще не надіслано; pos: порядок; gone: видалене, про що мають дізнатися інші пристрої.
-  const KINDS = ['tasks', 'projects', 'links'];
-  const blank = () => ({ projects: [], tasks: [], links: [], gone: [], user: '', marks: {} });
+  const KINDS = ['tasks', 'projects', 'links', 'notes'];
+  const blank = () => ({ projects: [], tasks: [], links: [], notes: [], gone: [], user: '', marks: {} });
   const num = (v, other) => (v !== null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : other);
   const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(new Date(v + 'T00:00'));
   const isTime = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
@@ -62,12 +62,15 @@
       .map((l) => ({ l, url: l && toUrl(l.url) }))
       .filter(({ l, url }) => url && typeof l.name === 'string' && l.name.trim())
       .map(({ l, url }, i) => ({ id: id(l.id), name: l.name.trim().slice(0, 60), url, color: COLORS.includes(l.color) || isCustom(l.color) ? l.color : COLORS[0], pos: num(l.pos, i), at: num(l.at, 0), dirty: !!l.dirty }));
+    const notes = (Array.isArray(raw.notes) ? raw.notes : [])
+      .filter((n) => n && typeof n.title === 'string')
+      .map((n) => ({ id: id(n.id), title: n.title.slice(0, 120), body: Notes.clean(n.body), at: num(n.at, 0), dirty: !!n.dirty }));
     const gone = (Array.isArray(raw.gone) ? raw.gone : [])
       .filter((g) => g && typeof g.id === 'string' && !ids.has(g.id) && KINDS.includes(g.kind))
       .map((g) => ({ kind: g.kind, id: g.id, at: num(g.at, 0), dirty: !!g.dirty }));
     const marks = {};
     KINDS.forEach((k) => { const m = raw.marks && raw.marks[k]; if (typeof m === 'string' && !isNaN(Date.parse(m))) marks[k] = m; });
-    return { projects, tasks, links, gone, user: typeof raw.user === 'string' ? raw.user : '', marks };
+    return { projects, tasks, links, notes, gone, user: typeof raw.user === 'string' ? raw.user : '', marks };
   }
 
   function load() {
@@ -399,6 +402,7 @@
     $('more').textContent = 'У черзі ще задач: ' + waiting;
     renderProjects(open);
     renderLinks();
+    renderNotes();
 
     const plan = candidates();
     let seenDay = '';
@@ -462,13 +466,13 @@
     try { hash = decodeURIComponent(location.hash.slice(1)); } catch { /* хибна адреса */ }
     const id = hash.startsWith('project-') ? hash.slice(8) : '';
     const was = view + opened;
-    view = id ? 'project' : ['projects', 'all', 'tools'].includes(hash) ? hash : 'focus';
+    view = id ? 'project' : ['projects', 'all', 'tools', 'notes'].includes(hash) ? hash : 'focus';
     opened = id;
     const moved = view + opened !== was;
     if (moved) { query = $('search').value = ''; $('project-about').setAttribute('aria-expanded', 'false'); }
     document.body.dataset.view = view;
     const tab = view === 'project' ? 'projects' : view;
-    document.querySelector('.tabs .plus').setAttribute('aria-label', { tools: 'Додати посилання', projects: 'Новий проєкт' }[view] || 'Додати задачу');
+    document.querySelector('.tabs .plus').setAttribute('aria-label', { tools: 'Додати посилання', notes: 'Нова нотатка', projects: 'Новий проєкт' }[view] || 'Додати задачу');
     document.querySelectorAll('.nav [data-tab], .tabs [data-tab]').forEach((b) => {
       if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
@@ -855,9 +859,157 @@
     commit(() => { data.links = data.links.filter((x) => x.id !== id); }, 'Посилання видалено', true);
   });
 
+  // ---------- Notes: нотатки ----------
+  // Нотатка зберігається сама: через мить після зміни, при закритті вікна й коли застосунок згорнуто.
+  let note = ''; // відкрита нотатка
+  let noteFresh = false; // створена в цьому вікні: порожню не лишаємо
+  let noteTouched = false;
+  let noteSeen = ''; // що показано в редакторі, щоб помітити зміни з іншого пристрою
+  let noteUser = '';
+  let noteTimer = 0;
+  let noteRange = null; // виділення, яке не має губитися від дотику до кнопок
+  const editor = $('n-body');
+  const findNote = () => data.notes.find((n) => n.id === note);
+  const look = (n) => (n ? JSON.stringify([n.title, n.body]) : '');
+
+  function renderNotes() {
+    const list = [...data.notes].sort((a, b) => b.at - a.at);
+    $('note-grid').replaceChildren(...(list.length ? list.map((n) => {
+      const lines = Notes.text(n.body).split('\n').map((x) => x.trim()).filter(Boolean);
+      const title = n.title || lines.shift() || 'Без назви';
+      return h('button', { class: 'project-card note-card', onclick: () => openNote(n.id) },
+        h('span', { class: 't' }, title), lines.length ? h('span', { class: 'about' }, lines.join(' ').slice(0, 300)) : '');
+    }) : [h('div', { class: 'slot wide' }, 'Нотаток ще немає. Додай першу: назва і текст.')]));
+    const n = note && findNote();
+    if (n && !noteTouched && look(n) !== noteSeen) fillNote(n);
+  }
+  function fillNote(n) {
+    $('n-title').value = n ? n.title : '';
+    Notes.draw(editor, n ? n.body : []);
+    noteSeen = look(n);
+    noteTouched = false;
+    noteRange = null;
+    $('n-full').hidden = true;
+    showEmpty();
+    showMarks();
+  }
+  const showEmpty = () => editor.classList.toggle('blank', !editor.textContent && editor.querySelectorAll('br').length < 2);
+  function openNote(id) {
+    note = id || uid();
+    noteFresh = !id;
+    noteUser = data.user;
+    $('note-title').textContent = id ? 'Нотатка' : 'Нова нотатка';
+    fillNote(findNote());
+    $('note-dialog').showModal();
+    editor.scrollTop = 0;
+    if (!id) $('n-title').focus();
+  }
+  function saveNote() {
+    clearTimeout(noteTimer);
+    // Після виходу з акаунта в іншій вкладці нотатка не має потрапити до чужих даних.
+    if (!note || !noteTouched || (noteUser && data.user !== noteUser)) return;
+    noteTouched = false;
+    const values = { title: $('n-title').value.trim(), body: Notes.read(editor) };
+    const n = findNote();
+    if (!n && !values.title && !Notes.text(values.body).trim()) return;
+    noteSeen = look(values);
+    commit(() => { if (n) Object.assign(n, values); else data.notes.push({ id: note, ...values }); });
+  }
+  function noteChanged() {
+    noteTouched = true;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(saveNote, 800);
+  }
+  $('n-title').addEventListener('input', noteChanged);
+  $('n-title').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); editor.focus(); }
+  });
+  editor.addEventListener('input', () => { showEmpty(); showMarks(); noteChanged(); });
+  // Лише те оформлення, яке є на кнопках. Вставляємо текст без чужих стилів і картинок.
+  const roomLeft = () => Notes.LIMIT - editor.textContent.length + String(getSelection()).length;
+  // Увесь текст лишається в одному блоці, див. Notes.draw.
+  function newLine() {
+    document.execCommand('insertLineBreak');
+    const caret = getSelection().rangeCount && getSelection().getRangeAt(0).getBoundingClientRect();
+    if (caret && caret.bottom > editor.getBoundingClientRect().bottom - 12) editor.scrollTop += caret.height + 12;
+  }
+  editor.addEventListener('beforeinput', (e) => {
+    if (/^format/.test(e.inputType) && !/^format(Bold|Underline|FontColor|Remove)$/.test(e.inputType)) e.preventDefault();
+    if (e.inputType === 'insertFromDrop') e.preventDefault();
+    if (!/^insert/.test(e.inputType) || e.isComposing) return;
+    const full = roomLeft() < (e.data || ' ').length;
+    $('n-full').hidden = !full;
+    if (full) e.preventDefault();
+    else if (e.inputType === 'insertParagraph') { e.preventDefault(); newLine(); }
+  });
+  editor.addEventListener('paste', (e) => {
+    e.preventDefault();
+    const text = e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
+    const fits = text.slice(0, Math.max(0, roomLeft()));
+    fits.split('\n').forEach((line, i) => {
+      if (i) newLine();
+      if (line) document.execCommand('insertText', false, line);
+    });
+    $('n-full').hidden = fits.length === text.length;
+  });
+
+  // Кнопки оформлення.
+  const rgbOf = (color) => (String(color).match(/\d+/g) || []).slice(0, 3).join();
+  const hexRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join();
+  function showMarks() {
+    const mark = (name) => document.activeElement === editor && document.queryCommandState(name);
+    $('n-bold').setAttribute('aria-pressed', String(mark('bold')));
+    $('n-under').setAttribute('aria-pressed', String(mark('underline')));
+    const now = document.activeElement === editor ? rgbOf(document.queryCommandValue('foreColor')) : '';
+    const buttons = [...$('n-colors').children];
+    const same = buttons.find((b) => now && (hexRgb(b.value) === now || rgbOf(getComputedStyle(b).color) === now)) || buttons[0];
+    buttons.forEach((b) => b.setAttribute('aria-pressed', String(b === same)));
+  }
+  function format(command, value) {
+    editor.focus();
+    if (noteRange && !editor.contains(getSelection().anchorNode)) {
+      getSelection().removeAllRanges();
+      getSelection().addRange(noteRange);
+    }
+    document.execCommand('styleWithCSS', false, false);
+    document.execCommand(command, false, value);
+    showMarks();
+  }
+  const INK_NAMES = { red: 'Червоний', orange: 'Помаранчевий', green: 'Зелений', blue: 'Синій', violet: 'Фіолетовий' };
+  $('n-colors').replaceChildren(...[['', Notes.PLAIN], ...Object.entries(Notes.COLORS)].map(([name, hex]) => {
+    const label = name ? INK_NAMES[name] + ' текст' : 'Звичайний колір тексту';
+    return h('button', { class: 'ink-dot', value: hex, 'data-ink': name, 'aria-label': label, title: label, onclick: () => format('foreColor', hex) });
+  }));
+  $('n-bold').addEventListener('click', () => format('bold'));
+  $('n-under').addEventListener('click', () => format('underline'));
+  $('n-tools').addEventListener('mousedown', (e) => e.preventDefault()); // курсор лишається в тексті
+  document.addEventListener('selectionchange', () => {
+    const s = getSelection();
+    if (!note || !s.rangeCount || !editor.contains(s.anchorNode)) return;
+    noteRange = s.getRangeAt(0).cloneRange();
+    showMarks();
+  });
+
+  $('note-form').addEventListener('submit', (e) => { e.preventDefault(); $('note-dialog').close(); });
+  $('note-dialog').addEventListener('close', () => {
+    saveNote();
+    const n = findNote();
+    if (n && noteFresh && !n.title && !Notes.text(n.body).trim()) commit(() => { data.notes = data.notes.filter((x) => x !== n); });
+    note = '';
+  });
+  addEventListener('pagehide', saveNote);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveNote(); });
+  $('n-delete').addEventListener('click', () => {
+    saveNote(); // щоб «Повернути» віддало й останні правки
+    const n = findNote();
+    note = '';
+    $('note-dialog').close();
+    if (n) commit(() => { data.notes = data.notes.filter((x) => x.id !== n.id); }, 'Нотатку видалено', true);
+  });
+
   $('export').addEventListener('click', async () => {
     const name = 'fokus-' + today() + '.json';
-    const file = new File([JSON.stringify({ projects: data.projects, tasks: data.tasks, links: data.links }, null, 2)], name, { type: 'application/json' });
+    const file = new File([JSON.stringify({ projects: data.projects, tasks: data.tasks, links: data.links, notes: data.notes }, null, 2)], name, { type: 'application/json' });
     // На iPhone зручніше через «Поділитися», на комп'ютері через завантаження.
     if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file] }); return; }
@@ -874,12 +1026,12 @@
     const file = e.target.files[0];
     if (!file) return;
     let next = null;
-    let hasLinks = false; // у старих копіях посилань немає: тоді лишаємо теперішні
-    try { const raw = JSON.parse(await file.text()); next = clean(raw); hasLinks = Array.isArray(raw.links); } catch { /* повідомлення нижче */ }
+    let has = {}; // у старих копіях посилань і нотаток немає: тоді лишаємо теперішні
+    try { const raw = JSON.parse(await file.text()); next = clean(raw); has = { links: Array.isArray(raw.links), notes: Array.isArray(raw.notes) }; } catch { /* повідомлення нижче */ }
     e.target.value = '';
     $('settings-dialog').close();
     if (!next) return toast('Це не схоже на копію «Just do iT». Нічого не змінено.');
-    commit(() => { data.tasks = next.tasks; data.projects = next.projects; if (hasLinks) data.links = next.links; }, 'Відновлено з копії. Задач: ' + next.tasks.length, true);
+    commit(() => { data.tasks = next.tasks; data.projects = next.projects; if (has.links) data.links = next.links; if (has.notes) data.notes = next.notes; }, 'Відновлено з копії. Задач: ' + next.tasks.length, true);
   });
 
   // ---------- Синхронізація ----------
@@ -1128,7 +1280,8 @@
   // ---------- Навігація ----------
   document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
   document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => {
-    if (b.dataset.open === 'link' || (b.dataset.open === 'task' && view === 'tools')) openLinkForm();
+    if (b.dataset.open === 'note' || (b.dataset.open === 'task' && view === 'notes')) openNote();
+    else if (b.dataset.open === 'link' || (b.dataset.open === 'task' && view === 'tools')) openLinkForm();
     else if (b.dataset.open === 'project' || (b.dataset.open === 'task' && view === 'projects')) openProject();
     else if (b.dataset.open === 'task') openTask();
     else $('settings-dialog').showModal();

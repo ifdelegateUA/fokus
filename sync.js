@@ -1,4 +1,5 @@
 'use strict';
+/* global Notes */
 // Вхід і синхронізація з Supabase. Ключ публічний за задумом: дані захищають вхід і правила в базі.
 const Sync = (() => {
   const URL_ = 'https://roytiyoxbwasybtyvsym.supabase.co';
@@ -68,6 +69,10 @@ const Sync = (() => {
       out: (x) => ({ id: x.id, name: x.gone ? '' : x.name, url: x.gone ? '' : x.url, color: x.color || '', pos: x.pos || 0, deleted: !!x.gone, changed_at: x.at }),
       in: (r) => ({ id: r.id, name: r.name, url: r.url, color: r.color, pos: r.pos, at: r.changed_at, gone: r.deleted })
     },
+    notes: {
+      out: (x) => ({ id: x.id, title: x.gone ? '' : x.title, body: x.gone ? [] : x.body, deleted: !!x.gone, changed_at: x.at }),
+      in: (r) => ({ id: r.id, title: r.title, body: Notes.clean(r.body), at: r.changed_at, gone: r.deleted })
+    },
     tasks: {
       // Для видаленої задачі в базі лишається тільки позначка, без тексту.
       out: (x) => (x.gone
@@ -94,7 +99,7 @@ const Sync = (() => {
   }
   async function push() {
     const list = store.pending();
-    for (const kind of ['projects', 'tasks', 'links']) {
+    for (const kind of ['projects', 'tasks', 'links', 'notes']) {
       const mine = list.filter((x) => x.kind === kind);
       for (let i = 0; i < mine.length; i += PAGE) {
         const part = mine.slice(i, i + PAGE);
@@ -117,11 +122,13 @@ const Sync = (() => {
     const projects = await pull('projects');
     const tasks = await pull('tasks');
     const links = await pull('links');
+    const notes = await pull('notes');
     const now = getSession();
     if (!now || now.user !== store.user) return;
     store.merge('projects', projects.list, projects.last);
     store.merge('tasks', tasks.list, tasks.last);
     store.merge('links', links.list, links.last);
+    store.merge('notes', notes.list, notes.last);
     store.trimFocus();
     await push();
   }
