@@ -70,8 +70,8 @@ const Sync = (() => {
       in: (r) => ({ id: r.id, name: r.name, url: r.url, color: r.color, pos: r.pos, at: r.changed_at, gone: r.deleted })
     },
     notes: {
-      out: (x) => ({ id: x.id, title: x.gone ? '' : x.title, body: x.gone ? [] : x.body, deleted: !!x.gone, changed_at: x.at }),
-      in: (r) => ({ id: r.id, title: r.title, body: Notes.clean(r.body), at: r.changed_at, gone: r.deleted })
+      out: (x) => ({ id: x.id, title: x.gone ? '' : x.title, body: x.gone ? [] : x.body, color: x.gone ? '' : x.color, deleted: !!x.gone, changed_at: x.at }),
+      in: (r) => ({ id: r.id, title: r.title, body: Notes.clean(r.body), color: r.color || '', at: r.changed_at, gone: r.deleted })
     },
     tasks: {
       // Для видаленої задачі в базі лишається тільки позначка, без тексту.

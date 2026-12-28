@@ -520,9 +520,18 @@ body[data-view=tools] .quick{display:none}
 .notes-section{display:none;flex-direction:column;gap:14px}
 body[data-view=notes] .notes-section{display:flex}
 body[data-view=notes] .quick{display:none}
-.note-card{background:color-mix(in srgb,var(--panel) 84%,transparent);color:var(--ink)}
+.note-card[data-color=none]{background:color-mix(in srgb,var(--panel) 84%,transparent);color:var(--ink)}
 .note-card .t{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.note-card .about{color:var(--muted);-webkit-line-clamp:2}
+.note-card .about{-webkit-line-clamp:2}
+.note-card[data-color=none] .about{color:var(--muted)}
+.note-color{margin-left:auto;min-height:40px;border:0;border-radius:20px;background:transparent;color:var(--muted);padding:0 10px;display:flex;align-items:center;gap:8px;font-size:calc(14px*var(--size))}
+.note-color span{width:20px;height:20px;border-radius:10px;background:var(--c)}
+.note-color[aria-expanded=true]{background:var(--fill)}
+#note-form [data-color=none]{--c:var(--fill-on);--oc:var(--ink)}
+#c-colors{flex:none;flex-wrap:nowrap;gap:6px;max-width:440px}
+#c-colors label{flex:1 1 0}
+#c-colors span{width:100%;height:36px;border-radius:12px}
+#c-colors [data-color=none] input:checked+span::before{border-color:var(--ink)}
 #note-dialog{width:min(720px,calc(100vw - 20px))}
 #note-form{display:flex;flex-direction:column;gap:10px;height:min(680px,calc(100dvh - 24px));padding:14px 18px 18px}
 #n-title{flex:none;height:46px;border:0;border-radius:16px;background:var(--fill);padding:0 14px;font-size:calc(17px*var(--size));font-weight:600;outline:0}

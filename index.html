@@ -9,17 +9,17 @@
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-title" content="Just do iT">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="favicon.ico?v=38" sizes="16x16 32x32 48x48">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/logo-192.png?v=38">
-<link rel="apple-touch-icon" href="icons/logo-180.png?v=38">
-<script src="theme.js?v=38"></script>
-<link rel="stylesheet" href="styles.css?v=38">
-<link rel="stylesheet" href="landing.css?v=38">
-<script src="words.js?v=38" defer></script>
-<script src="notes.js?v=38" defer></script>
-<script src="sync.js?v=38" defer></script>
-<script src="landing.js?v=38" defer></script>
-<script src="app.js?v=38" defer></script>
+<link rel="icon" href="favicon.ico?v=39" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/logo-192.png?v=39">
+<link rel="apple-touch-icon" href="icons/logo-180.png?v=39">
+<script src="theme.js?v=39"></script>
+<link rel="stylesheet" href="styles.css?v=39">
+<link rel="stylesheet" href="landing.css?v=39">
+<script src="words.js?v=39" defer></script>
+<script src="notes.js?v=39" defer></script>
+<script src="sync.js?v=39" defer></script>
+<script src="landing.js?v=39" defer></script>
+<script src="app.js?v=39" defer></script>
 </head>
 <body data-view="focus">
 <div class="land" id="land" hidden>
@@ -27,7 +27,7 @@
     <canvas class="lp-city" aria-hidden="true"></canvas>
     <div class="lp-wrap">
       <div class="lp-nav">
-        <div class="lp-logo"><img src="icons/logo-192.png?v=38" width="36" height="36" alt="">Just do iT</div>
+        <div class="lp-logo"><img src="icons/logo-192.png?v=39" width="36" height="36" alt="">Just do iT</div>
         <button type="button" class="lp-btn small" data-enter>Увійти</button>
       </div>
       <div class="lp-hero">
@@ -317,8 +317,10 @@
   <form id="note-form" novalidate>
     <div class="task-top">
       <h2 id="note-title">Нова нотатка</h2>
+      <button type="button" class="note-color" id="n-color" aria-expanded="false" aria-controls="c-colors"><span aria-hidden="true"></span>Колір</button>
       <button type="button" class="close" data-close aria-label="Закрити" title="Закрити"></button>
     </div>
+    <div class="swatches" id="c-colors" role="group" aria-label="Колір нотатки в переліку" hidden></div>
     <input id="n-title" aria-label="Назва" placeholder="Назва" maxlength="120" autocomplete="off" enterkeyhint="next">
     <div class="note-tools" id="n-tools" role="toolbar" aria-label="Оформлення тексту">
       <button type="button" id="n-bold" aria-label="Жирний" title="Жирний" aria-pressed="false"><b>B</b></button>

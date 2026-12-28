@@ -64,12 +64,14 @@
       .map(({ l, url }, i) => ({ id: id(l.id), name: l.name.trim().slice(0, 60), url, color: COLORS.includes(l.color) || isCustom(l.color) ? l.color : COLORS[0], pos: num(l.pos, i), at: num(l.at, 0), dirty: !!l.dirty }));
     const notes = (Array.isArray(raw.notes) ? raw.notes : [])
       .filter((n) => n && typeof n.title === 'string')
-      .map((n) => ({ id: id(n.id), title: n.title.slice(0, 120), body: Notes.clean(n.body), at: num(n.at, 0), dirty: !!n.dirty }));
+      // Без поля color нотатку зберегла старіша версія: at 0, щоб узяти колір із бази.
+      .map((n) => ({ id: id(n.id), title: n.title.slice(0, 120), body: Notes.clean(n.body), color: COLORS.includes(n.color) || isCustom(n.color) ? n.color : '', at: 'color' in n || n.dirty ? num(n.at, 0) : 0, dirty: !!n.dirty }));
     const gone = (Array.isArray(raw.gone) ? raw.gone : [])
       .filter((g) => g && typeof g.id === 'string' && !ids.has(g.id) && KINDS.includes(g.kind))
       .map((g) => ({ kind: g.kind, id: g.id, at: num(g.at, 0), dirty: !!g.dirty }));
     const marks = {};
     KINDS.forEach((k) => { const m = raw.marks && raw.marks[k]; if (typeof m === 'string' && !isNaN(Date.parse(m))) marks[k] = m; });
+    if (notes.some((n) => !n.at)) delete marks.notes;
     return { projects, tasks, links, notes, gone, user: typeof raw.user === 'string' ? raw.user : '', marks };
   }
 
@@ -740,7 +742,7 @@
   // Готові кольори й палітра для свого.
   function drawColors(color, where = 'p-colors') {
     chosen = color;
-    ['p-colors', 'l-colors'].forEach((x) => $(x).replaceChildren());
+    ['p-colors', 'l-colors', 'c-colors'].forEach((x) => $(x).replaceChildren());
     const any = h('input', { type: 'color', id: 'p-palette', 'aria-label': 'Свій колір з палітри' });
     const box = h('label', { class: 'palette', title: 'Свій колір з палітри' }, any, h('span', { 'aria-hidden': 'true' }));
     const own = (value) => { any.value = value; paint(box, value); box.classList.add('on'); };
@@ -752,11 +754,13 @@
     any.addEventListener('input', pick);
     any.addEventListener('change', pick);
     if (isCustom(color)) own(color); else any.value = '#7c5cff';
-    $(where).replaceChildren(...COLORS.map((c) => {
-      const input = h('input', { type: 'radio', name: 'color', value: c, 'aria-label': COLOR_NAMES[c] });
+    // Нотатка може бути й без кольору.
+    $(where).replaceChildren(...(where === 'c-colors' ? ['', ...COLORS] : COLORS).map((c) => {
+      const name = COLOR_NAMES[c] || 'Без кольору';
+      const input = h('input', { type: 'radio', name: 'color', value: c, 'aria-label': name });
       input.checked = c === color;
       input.addEventListener('change', () => { chosen = c; box.classList.remove('on'); });
-      return h('label', { 'data-color': c, title: COLOR_NAMES[c] }, input, h('span', { 'aria-hidden': 'true' }));
+      return h('label', { 'data-color': c || 'none', title: name }, input, h('span', { 'aria-hidden': 'true' }));
     }), box);
   }
 
@@ -870,14 +874,14 @@
   let noteRange = null; // виділення, яке не має губитися від дотику до кнопок
   const editor = $('n-body');
   const findNote = () => data.notes.find((n) => n.id === note);
-  const look = (n) => (n ? JSON.stringify([n.title, n.body]) : '');
+  const look = (n) => (n ? JSON.stringify([n.title, n.body, n.color]) : '');
 
   function renderNotes() {
     const list = [...data.notes].sort((a, b) => b.at - a.at);
     $('note-grid').replaceChildren(...(list.length ? list.map((n) => {
       const lines = Notes.text(n.body).split('\n').map((x) => x.trim()).filter(Boolean);
       const title = n.title || lines.shift() || 'Без назви';
-      return h('button', { class: 'project-card note-card', onclick: () => openNote(n.id) },
+      return h('button', { class: 'project-card note-card', 'data-color': n.color || 'none', onclick: () => openNote(n.id) },
         h('span', { class: 't' }, title), lines.length ? h('span', { class: 'about' }, lines.join(' ').slice(0, 300)) : '');
     }) : [h('div', { class: 'slot wide' }, 'Нотаток ще немає. Додай першу: назва і текст.')]));
     const n = note && findNote();
@@ -886,6 +890,8 @@
   function fillNote(n) {
     $('n-title').value = n ? n.title : '';
     Notes.draw(editor, n ? n.body : []);
+    drawColors(n ? n.color : '', 'c-colors');
+    showNoteColor();
     noteSeen = look(n);
     noteTouched = false;
     noteRange = null;
@@ -893,6 +899,13 @@
     showEmpty();
     showMarks();
   }
+  const showNoteColor = () => paint($('n-color'), chosen || 'none');
+  function openColors(open) {
+    $('c-colors').hidden = !open;
+    $('n-color').setAttribute('aria-expanded', String(open));
+  }
+  $('n-color').addEventListener('click', () => openColors($('c-colors').hidden));
+  ['input', 'change'].forEach((x) => $('c-colors').addEventListener(x, () => { showNoteColor(); noteChanged(); }));
   const showEmpty = () => editor.classList.toggle('blank', !editor.textContent && editor.querySelectorAll('br').length < 2);
   function openNote(id) {
     note = id || uid();
@@ -900,6 +913,7 @@
     noteUser = data.user;
     $('note-title').textContent = id ? 'Нотатка' : 'Нова нотатка';
     fillNote(findNote());
+    openColors(false);
     $('note-dialog').showModal();
     editor.scrollTop = 0;
     if (!id) $('n-title').focus();
@@ -909,7 +923,7 @@
     // Після виходу з акаунта в іншій вкладці нотатка не має потрапити до чужих даних.
     if (!note || !noteTouched || (noteUser && data.user !== noteUser)) return;
     noteTouched = false;
-    const values = { title: $('n-title').value.trim(), body: Notes.read(editor) };
+    const values = { title: $('n-title').value.trim(), body: Notes.read(editor), color: chosen };
     const n = findNote();
     if (!n && !values.title && !Notes.text(values.body).trim()) return;
     noteSeen = look(values);
